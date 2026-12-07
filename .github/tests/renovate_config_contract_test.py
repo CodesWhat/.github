@@ -42,6 +42,42 @@ class RenovateConfigContractTest(unittest.TestCase):
         self.assertEqual(["lockFileMaintenance"], matches[0].get("matchUpdateTypes"))
         self.assertIs(matches[0].get("enabled"), False)
 
+    def test_release_age_survives_best_practices_npm_rule(self):
+        """config:best-practices extends security:minimumReleaseAgeNpm, which
+        sets npm to 3 days in a packageRule. A packageRule beats the top-level
+        minimumReleaseAge, so the 14-day hold has to be a packageRule too, or
+        npm updates go out after 3 days (portwing #588, 2026-12-07)."""
+        config = self.read_config()
+
+        self.assertIn("config:best-practices", config.get("extends", []))
+        self.assertEqual("14 days", config.get("minimumReleaseAge"))
+        holds = [
+            rule
+            for rule in config.get("packageRules", [])
+            if rule.get("minimumReleaseAge") == "14 days"
+        ]
+
+        self.assertEqual(1, len(holds))
+        hold = holds[0]
+        self.assertEqual(
+            ["major", "minor", "patch"], sorted(hold.get("matchUpdateTypes", []))
+        )
+        self.assertEqual("strict", hold.get("internalChecksFilter"))
+        unscoped = {
+            "matchDatasources",
+            "matchManagers",
+            "matchPackageNames",
+            "matchRepositories",
+            "matchDepTypes",
+        }
+        self.assertFalse(unscoped & hold.keys())
+        for rule in config.get("packageRules", []):
+            if rule is not hold:
+                self.assertNotIn("minimumReleaseAge", rule)
+        self.assertEqual(
+            "0 days", config["vulnerabilityAlerts"].get("minimumReleaseAge")
+        )
+
     def test_validation_runs_this_contract(self):
         command = "python3 .github/tests/renovate_config_contract_test.py"
         validation = (ROOT / "scripts/validate.sh").read_text()
