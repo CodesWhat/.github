@@ -115,8 +115,8 @@ jobs:
           pre=""
           while IFS= read -r t; do
             [ -n "$t" ] || continue
-            printf '%s' "$t" | grep -Eq "$release_re" || continue
-            if printf '%s' "$t" | grep -Eq "$pre_re" && [ "$ALLOW_PRERELEASE" != "true" ]; then
+            [[ $t =~ $release_re ]] || continue
+            if [[ $t =~ $pre_re ]] && [ "$ALLOW_PRERELEASE" != "true" ]; then
               pre="${pre:+${pre} }${t}"
               continue
             fi
@@ -133,7 +133,7 @@ jobs:
             exit 1
           fi
 
-          if printf '%s' "$ok" | grep -Eq "$pre_re"; then
+          if [[ $ok =~ $pre_re ]]; then
             echo "::warning::main points at prerelease ${ok}, accepted because allow-prerelease is set"
           fi
 

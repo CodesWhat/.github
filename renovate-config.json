@@ -29,6 +29,16 @@
   },
   "packageRules": [
     {
+      "description": "Hold every release-age-checked update for 14 days. config:best-practices extends security:minimumReleaseAgeNpm, a packageRule that sets npm to 3 days, and a packageRule beats the top-level minimumReleaseAge, so without this rule npm updates only waited 3 days (portwing #588, 2026-12-07). Limited to major, minor and patch so the preset's opt-outs for lockFileMaintenance, pin, replacement, bump, lockfileUpdate and rollback, which carry no release timestamp, stay in force.",
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "minimumReleaseAge": "14 days",
+      "internalChecksFilter": "strict"
+    },
+    {
       "description": "Group all non-major updates into one PR per ecosystem",
       "matchUpdateTypes": [
         "minor",
