@@ -39,6 +39,14 @@
       "internalChecksFilter": "strict"
     },
     {
+      "description": "Digest updates often come with no release timestamp from the hosted Renovate, so with the default timestamp-required behaviour the 14-day hold left them pending forever (portwing #556, a golang:1.27.4-alpine digest pushed 22 days earlier, still pending on 2026-12-08). timestamp-optional keeps the 14-day hold wherever a timestamp exists and raises the update with a dashboard warning where none does.",
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "Group all non-major updates into one PR per ecosystem",
       "matchUpdateTypes": [
         "minor",
