@@ -78,6 +78,28 @@ class RenovateConfigContractTest(unittest.TestCase):
             "0 days", config["vulnerabilityAlerts"].get("minimumReleaseAge")
         )
 
+    def test_digest_updates_do_not_wait_forever_for_a_timestamp(self):
+        """Digest updates often arrive without a release timestamp, and the
+        default timestamp-required behaviour then holds them forever under a
+        minimumReleaseAge (portwing #556, 2026-12-08). timestamp-optional
+        keeps the age check wherever a timestamp exists."""
+        config = self.read_config()
+
+        rules = [
+            rule
+            for rule in config.get("packageRules", [])
+            if "minimumReleaseAgeBehaviour" in rule
+        ]
+
+        self.assertEqual(1, len(rules))
+        self.assertEqual(
+            ["digest", "pinDigest"], sorted(rules[0].get("matchUpdateTypes", []))
+        )
+        self.assertEqual(
+            "timestamp-optional", rules[0]["minimumReleaseAgeBehaviour"]
+        )
+        self.assertNotIn("minimumReleaseAge", rules[0])
+
     def test_validation_runs_this_contract(self):
         command = "python3 .github/tests/renovate_config_contract_test.py"
         validation = (ROOT / "scripts/validate.sh").read_text()
