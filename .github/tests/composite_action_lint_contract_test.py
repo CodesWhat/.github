@@ -79,6 +79,15 @@ class CompositeActionLintContractTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
 
     @NEEDS_SHELLCHECK
+    def test_quoted_closing_braces_do_not_end_an_expression(self):
+        run = "echo ${{ contains('}}', 'x') }}\necho ${{ format('it''s }} {0}', 1) }}"
+        root = self.repo_with({"actions/ok/action.yml": composite(run)})
+
+        result = self.lint(root)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    @NEEDS_SHELLCHECK
     def test_unquoted_expansions_fail_and_name_the_file(self):
         run = "echo $1\ncd $x"
         root = self.repo_with({"actions/bad/action.yml": composite(run)})

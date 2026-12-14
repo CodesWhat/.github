@@ -90,6 +90,7 @@ jobs:
           path: .github/tests/fixtures/quality-report/v1/canonical-score/quality-result-config/
           if-no-files-found: error
           retention-days: 1
+          overwrite: true  # A rerun uploads the same names again
 
       - name: Upload filter result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,6 +99,7 @@ jobs:
           path: .github/tests/fixtures/quality-report/v1/canonical-score/quality-result-filter/
           if-no-files-found: error
           retention-days: 1
+          overwrite: true  # A rerun uploads the same names again
 
   quality-report:
     name: Quality Report

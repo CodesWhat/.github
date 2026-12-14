@@ -16,7 +16,9 @@ import subprocess
 import sys
 
 SHELLS = ("bash", "sh")
-EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
+# A }} inside a single-quoted string doesn't close the expression. A doubled ''
+# escape reads as two adjacent strings, so it needs no case of its own.
+EXPRESSION = re.compile(r"\$\{\{(?:[^'}]|'[^']*'|\}(?!\}))*\}\}")
 PARSE_YAML = (
     "require 'yaml'; require 'json'; "
     "puts JSON.generate(YAML.safe_load(File.read(ARGV[0]), aliases: true))"

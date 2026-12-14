@@ -221,6 +221,7 @@ class ReusableWorkflowsE2EContractTest(unittest.TestCase):
         )
         for step in uploads:
             self.assertTrue((ROOT / step["with"]["path"] / "target-result.json").is_file())
+            self.assertIs(True, step["with"]["overwrite"])
         self.assertEqual(["quality-results"], [self.jobs["quality-report"]["needs"]])
         params = self.jobs["quality-report"]["with"]
         self.assertEqual("mutation", params["track"])
