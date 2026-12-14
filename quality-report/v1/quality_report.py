@@ -78,6 +78,10 @@ def load_json_text(text, source):
             object_pairs_hook=reject_duplicate_keys,
             parse_constant=reject_constant,
         )
+    except RecursionError as error:
+        raise ContractError(
+            "{0}: invalid JSON: nested too deeply".format(source)
+        ) from error
     except (ValueError, ContractError) as error:
         raise ContractError("{0}: invalid JSON: {1}".format(source, error)) from error
 
@@ -163,7 +167,10 @@ def require_percentage(value, path, *, nullable=False):
 
 def require_url(value, path):
     require_string(value, path)
-    parsed = urlparse(value)
+    try:
+        parsed = urlparse(value)
+    except ValueError as error:
+        raise ContractError("{0}: expected HTTPS URL".format(path)) from error
     if parsed.scheme != "https" or not parsed.netloc:
         raise ContractError("{0}: expected HTTPS URL".format(path))
 
@@ -520,7 +527,7 @@ def validate_document(document):
     if not isinstance(document, dict):
         raise ContractError("$: expected object")
     kind = document.get("kind")
-    if kind not in KINDS:
+    if not isinstance(kind, str) or kind not in KINDS:
         raise ContractError("$.kind: expected one of report, target-result")
     if kind == "target-result":
         return validate_target_document(document)

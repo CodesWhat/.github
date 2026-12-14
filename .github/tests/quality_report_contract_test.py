@@ -1026,6 +1026,84 @@ class QualityReportContractTest(unittest.TestCase):
             workflow.count("python3 .github/tests/quality_report_contract_test.py"),
         )
 
+    def test_unhashable_or_non_string_kind_is_a_contract_error(self):
+        error = QUALITY_REPORT["ContractError"]
+        for kind in ([], {}, [1], {"a": 1}, 1, 1.5, None, True):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(error, r"\$\.kind: expected one of"):
+                    QUALITY_REPORT["validate_document"]({"kind": kind})
+
+    def test_malformed_url_is_a_contract_error(self):
+        error = QUALITY_REPORT["ContractError"]
+        for value in ("https://[", "https://[::1", "https://a]b/", "https://[x]/"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(error, r"run\.url"):
+                    QUALITY_REPORT["require_url"](value, "$.run.url")
+        QUALITY_REPORT["require_url"]("https://github.com/a/b", "$.run.url")
+
+    def test_deeply_nested_json_is_a_contract_error_with_the_cause_kept(self):
+        error = QUALITY_REPORT["ContractError"]
+        with self.assertRaisesRegex(error, "nested too deeply") as caught:
+            QUALITY_REPORT["load_json_text"]("[" * 100000, "doc.json")
+        self.assertIn("doc.json", str(caught.exception))
+        self.assertIsInstance(caught.exception.__cause__, RecursionError)
+        with self.assertRaises(error):
+            QUALITY_REPORT["parse_expected_targets"]("[" * 100000)
+
+    def test_validate_cli_exits_2_without_a_traceback_on_hostile_json(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for name, text in (
+                ("deep.json", "[" * 100000),
+                ("kind.json", '{"kind": []}'),
+            ):
+                path = Path(temp_dir) / name
+                path.write_text(text)
+                with self.subTest(name=name):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPT), "validate", str(path)],
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(2, result.returncode, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertIn("quality-report:", result.stderr)
+
+    def test_aggregate_records_hostile_artifacts_beside_a_valid_one(self):
+        valid = (
+            FIXTURES / "complete" / "quality-result-stats" / "target-result.json"
+        ).read_text()
+
+        def mutate(input_dir):
+            shutil.rmtree(input_dir)
+            for name, text in (
+                ("quality-result-deep", "[" * 100000),
+                (
+                    "quality-result-kind",
+                    valid.replace('"kind": "target-result"', '"kind": []'),
+                ),
+                ("quality-result-stats", valid),
+            ):
+                (input_dir / name).mkdir(parents=True)
+                (input_dir / name / "target-result.json").write_text(text)
+
+        result, report, summary = self.aggregate(
+            "complete",
+            track="fuzz",
+            tool="go-fuzz",
+            expected=["internal/docker/FuzzDecodeStats"],
+            input_mutator=mutate,
+        )
+
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(report["completeness"]["complete"])
+        self.assertEqual(1, report["completeness"]["reported"])
+        self.assertEqual("error", report["outcome"])
+        self.assertTrue(any("nested too deeply" in e for e in report["errors"]))
+        self.assertTrue(any("quality-result-kind" in e and ".kind:" in e for e in report["errors"]))
+        self.assertIn("## Contract errors", summary)
+
     def aggregate(
         self,
         fixture,
