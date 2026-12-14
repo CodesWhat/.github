@@ -54,8 +54,8 @@ contract tests that pin the shapes other repositories depend on.
   and CodeQL here only analyzes pull requests, on `refs/pull/<n>/merge`, so a
   dev-branch query always returns 0 and proves nothing. Wait for both the
   Python and Actions analyses of the PR's current test merge commit, then count
-  the open alerts on that ref. With `n` set to the promotion PR number, run this in bash. It must
-  print 0:
+  the open alerts on that ref. With `n` set to the promotion PR number, run
+  this in bash. It must print 0:
 
   ```bash
   repo="repos/CodesWhat/.github"
