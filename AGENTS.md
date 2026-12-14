@@ -39,13 +39,19 @@ contract tests that pin the shapes other repositories depend on.
   with safe defaults, never repurpose an existing input, and let consumers
   adopt by rolling their pin deliberately.
 - PRs target `dev/repository-standards`. `main` advances only through
-  promotion PRs. Before reconciling, account for released content:
+  promotion PRs. Both branches have the same ruleset: changes need a PR with
+  two approvals, a passing Standards Validation run and clean CodeQL results,
+  so nothing is pushed to either one directly.
+- Before promoting, account for released content:
   `git log --oneline origin/dev/repository-standards..origin/main` should list
   only the previous promotion's squash commit. Any other commit is content that
   landed on `main` directly; forward-port it to dev through a normal reviewed PR
-  first, because the `ours` merge keeps dev's tree and silently drops it. Then
-  reconcile:
+  first, because the `ours` merge keeps dev's tree and silently drops it.
+- Then reconcile on a branch cut from dev:
   `git merge -s ours origin/main -m "chore(sync): reconcile main before promotion"`.
+  Open it as a PR into dev and merge it with `gh pr merge --merge`. A squash
+  drops the link to `main`, and the promotion PR then conflicts. Once dev has
+  that merge commit, open the promotion PR from dev to `main` and squash it.
   Verify promotions with tree equality
   (`git diff --quiet origin/main origin/dev/repository-standards`), never
   commit ancestry.
