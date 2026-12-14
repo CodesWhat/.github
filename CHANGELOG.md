@@ -15,10 +15,13 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 ### Fixed
 
-- `quality-report-aggregate.yml`: a result file with a non-text `kind`, a
-  malformed URL or very deep nesting is reported as an error. It used to crash
-  the aggregator before it wrote a report. SHA-pinned callers get this when
-  they roll their pin.
+- `quality-report-aggregate.yml`: a result file with very deep nesting, huge
+  numbers or text that isn't valid Unicode is reported as an error. It used to
+  crash the aggregator before it finished writing the report. Counts above
+  2^53 - 1 are now rejected. SHA-pinned callers get this when they roll their
+  pin.
+- `quality_report.py validate`: a non-text `kind` or a malformed URL fails with
+  a clear message instead of a traceback.
 
 ### Changed
 

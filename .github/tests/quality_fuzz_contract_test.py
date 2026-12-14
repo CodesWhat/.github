@@ -241,19 +241,67 @@ class QualityFuzzContractTest(unittest.TestCase):
 
     def test_quality_report_harness_survives_seeded_inputs(self):
         accepted = []
+        aggregated = []
         original = quality_report.validate_document
+        original_aggregate = quality_report.command_aggregate
 
         def record(document):
             result = original(document)
             accepted.append(result["kind"])
             return result
 
-        with mock.patch.object(quality_report, "validate_document", record):
+        def record_aggregate(args):
+            code = original_aggregate(args)
+            aggregated.append(code)
+            return code
+
+        with mock.patch.object(quality_report, "validate_document", record), \
+                mock.patch.object(quality_report, "command_aggregate", record_aggregate):
             for prefix in (0, 1, 2):
                 for data in harness.seeded_inputs(7 + prefix, 120):
                     harness.check_quality_report(quality_report, bytes([prefix]) + data)
-        self.assertGreater(accepted.count("target-result"), 0)
         self.assertGreater(accepted.count("report"), 0)
+        self.assertGreater(aggregated.count(0) + aggregated.count(1), 50)
+
+    def test_quality_report_harness_aggregates_one_to_three_unfiltered_files(self):
+        counts = set()
+        original = harness.check_aggregate
+
+        def record(module, texts, source):
+            counts.add(len(texts))
+            return original(module, texts, source)
+
+        with mock.patch.object(harness, "check_aggregate", record):
+            for data in harness.seeded_inputs(21, 200, size=160):
+                harness.check_quality_report(quality_report, b"\x02" + data)
+        self.assertEqual({1, 2, 3}, counts)
+
+    def test_aggregate_property_fails_when_aggregate_raises_or_writes_nothing(self):
+        text = (harness.FIXTURES / "complete" / "quality-result-stats"
+                / "target-result.json").read_text(encoding="utf-8")
+        source = harness.ByteSource(b"")
+        original = quality_report.command_aggregate
+
+        def partial(args):
+            original(args)
+            (args.output_dir / "summary.md").write_text("# fuzz\n", encoding="utf-8")
+            return 1
+
+        for patcher in (
+            mock.patch.object(quality_report, "command_aggregate",
+                              side_effect=UnicodeEncodeError("utf-8", "x", 0, 1, "bad")),
+            mock.patch.object(quality_report, "command_aggregate",
+                              side_effect=quality_report.ContractError("no report")),
+        ):
+            with patcher, self.assertRaises((UnicodeEncodeError, quality_report.ContractError)):
+                harness.check_aggregate(quality_report, [text], source)
+        with mock.patch.object(quality_report, "command_aggregate", partial):
+            with self.assertRaises(harness.PropertyViolation):
+                harness.check_aggregate(quality_report, [text], source)
+
+    def test_harness_values_include_the_known_hostile_inputs(self):
+        for value in (10**26, 10**30, 1e308, "\ud800", "bad \ud800 x"):
+            self.assertIn(value, harness.INTERESTING)
 
     def test_quality_report_harness_accepts_every_fixture_document(self):
         for path in sorted(harness.FIXTURES.rglob("target-result.*")):

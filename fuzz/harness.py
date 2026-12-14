@@ -421,8 +421,10 @@ ENUM_VALUES = [
     "https://example.test/run", "http://example.test", "0" * 40, "g" * 40,
 ]
 INTERESTING = [
-    None, True, False, 0, 1, -1, 2, 100, 101, 2 ** 31, 2 ** 63, 2 ** 64,
+    None, True, False, 0, 1, -1, 2, 100, 101, 2 ** 31, 2 ** 53 - 1, 2 ** 53,
+    2 ** 63, 2 ** 64, 10 ** 26, 10 ** 30,
     0.0, 0.5, 99.99, 100.0, 100.01, -0.0, 1e308, 1e-9, "", "x", "a\nb",
+    "\ud800", "bad \ud800 x",
     " ", "\U0001f600", "x" * 257, [], {}, [None], {"": None},
 ]
 TEXT_NUMBERS = ["NaN", "Infinity", "-Infinity", "1e999", "-1e999", "1E5"]
@@ -455,7 +457,9 @@ def mutate_value(source, value):
         return value + copy if chance(source, 1, 2) else copy[::-1]
     if kind == 6 and isinstance(value, dict):
         copy = dict(value)
-        copy[pick(source, ["extra", "metrics", "", "kind", "name"])] = interesting(
+        copy[pick(source, [
+            "extra", "metrics", "", "kind", "name", "\ud800", "bad \ud800 x",
+        ])] = interesting(
             source
         )
         return copy
@@ -482,6 +486,24 @@ def mutate_document(source, document):
         else:
             parent[key] = mutate_value(source, parent[key])
     return document
+
+
+def alike_targets(source, document):
+    """Two or three valid copies of one target with the same metric set to the
+    same extreme value, so that sums of valid targets can overflow."""
+    value = pick(source, [1e308, 10 ** 26, 2 ** 53 - 1, 2 ** 52, 10 ** 15])
+    metrics = document["target"].get("metrics")
+    field = None
+    if isinstance(metrics, dict) and metrics:
+        field = pick(source, sorted(metrics))
+    texts = []
+    for index in range(2 + source.below(2)):
+        copy = json.loads(json.dumps(document))
+        copy["target"]["name"] = "t{0}".format(index)
+        if field is not None and isinstance(copy["target"]["metrics"][field], (int, float)):
+            copy["target"]["metrics"][field] = value
+        texts.append(json.dumps(copy))
+    return texts
 
 
 def mutate_text(source, text):
@@ -590,33 +612,79 @@ def check_report_document(module, report):
     require(summary.endswith("\n"), "summary does not end with a newline")
 
 
-def check_target_document(module, document, source):
-    """An accepted target-result must aggregate cleanly and report honestly."""
-    target = document["target"]
-    check_percentages(target.get("metrics"), "target.metrics")
-    expected = [target["name"]]
+def check_aggregate(module, texts, source):
+    """Aggregate one to three target-result files, however malformed.
+
+    aggregate must return, write report.json (valid, UTF-8 encodable),
+    summary.md and its github_output lines, and report honestly.
+    """
+    names = []
+    track, tool = "fuzz", "go-fuzz"
+    for index, text in enumerate(texts):
+        name = "unnamed-{0}".format(index)
+        try:
+            document = json.loads(text)
+            target = document["target"]
+            name = module.require_string(target["name"], "name", max_length=256)
+            if index == 0 and document["track"] in module.TRACK_TOOLS:
+                track = document["track"]
+                tool = pick(source, sorted(module.TRACK_TOOLS[track]))
+        except (ValueError, KeyError, TypeError, RecursionError):
+            pass
+        names.append(name)
+    expected = sorted(set(names))
     if chance(source, 1, 3):
         expected.append("zz-extra-target")
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
-        folder = base / "in" / "quality-result-a"
-        folder.mkdir(parents=True)
-        (folder / "target-result.json").write_text(json.dumps(document), "utf-8")
-        args = aggregate_args(
-            base / "in", base / "out", expected, document["track"], document["tool"]
-        )
+        for index, text in enumerate(texts):
+            folder = base / "in" / "quality-result-{0}".format(index)
+            folder.mkdir(parents=True)
+            (folder / "target-result.json").write_bytes(
+                text.encode("utf-8", "surrogatepass")
+            )
+        args = aggregate_args(base / "in", base / "out", expected, track, tool)
+        args.github_output = base / "github-output"
+        args.github_step_summary = base / "step-summary"
         code = module.command_aggregate(args)
-        report = json.loads((base / "out" / "report.json").read_text("utf-8"))
+        report_text = (base / "out" / "report.json").read_text(encoding="utf-8")
+        summary = (base / "out" / "summary.md").read_text(encoding="utf-8")
+        outputs = args.github_output.read_text(encoding="utf-8")
+        step_summary = args.github_step_summary.read_text(encoding="utf-8")
+    report = json.loads(report_text)
+    module.validate_report(report)
+    json.dumps(report, ensure_ascii=False).encode("utf-8")
     require(
         report["completeness"]["expected"] == len(expected),
         "completeness.expected does not match the expected targets",
     )
     check_report_document(module, report)
+    require(summary == module.build_summary(report), "summary.md is not the full summary")
+    require(step_summary == summary, "the step summary differs from summary.md")
+    require(summary.startswith("# fuzz\n") and "\n## Targets\n" in summary, "summary is partial")
+    if report["errors"]:
+        require("## Contract errors" in summary, "summary lacks the contract errors")
+    require(
+        all(
+            "{0}=".format(key) in outputs
+            for key in (
+                "report_artifact_name", "completeness", "expected_targets",
+                "reported_targets", "outcome", "canonical_score_pct",
+            )
+        ),
+        "github_output lines are missing",
+    )
     healthy = report["completeness"]["complete"] and report["outcome"] == "passed"
     require(
         code == (0 if healthy else 1),
         "aggregate exit code {0} disagrees with the report".format(code),
     )
+
+
+def check_target_document(module, document, source):
+    """An accepted target-result must aggregate cleanly and report honestly."""
+    check_percentages(document["target"].get("metrics"), "target.metrics")
+    check_aggregate(module, [json.dumps(document)], source)
 
 
 def check_validated(module, document, source):
@@ -664,11 +732,25 @@ def check_quality_report(module, data):
         check_expected_targets(module, decode_text(rest))
         return
     bases = base_documents(module)
-    document = mutate_document(source, bases[source.below(len(bases))])
-    text = mutate_text(source, json.dumps(document))
-    check_text(module, text, source)
+    if chance(source, 1, 4):
+        reports = [document for document in bases if document["kind"] == "report"]
+        document = mutate_document(source, reports[source.below(len(reports))])
+        check_text(module, mutate_text(source, json.dumps(document)), source)
+    else:
+        targets = [document for document in bases if document["kind"] == "target-result"]
+        if chance(source, 1, 6):
+            texts = alike_targets(source, targets[source.below(len(targets))])
+        else:
+            texts = []
+            for index in range(1 + source.below(3)):
+                document = targets[source.below(len(targets))]
+                if index == 0 or chance(source, 1, 2):
+                    document = mutate_document(source, document)
+                texts.append(mutate_text(source, json.dumps(document)))
+        check_aggregate(module, texts, source)
     check_expected_targets(module, mutate_text(source, json.dumps(
-        [pick(source, ["a", "b/c", "x" * 257, "", 1, None]) for _ in range(source.below(4))]
+        [pick(source, ["a", "b/c", "x" * 257, "", 1, None, "bad \ud800 x"])
+         for _ in range(source.below(4))]
     )))
 
 

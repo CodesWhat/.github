@@ -118,11 +118,13 @@ Completeness requires fresh results for every expected target. The aggregate
 job downloads only artifacts matching `result_artifact_pattern` that were
 created strictly after the current attempt started, selected by explicit
 artifact ID. The compatibility target is minimatch 10.2.6 with its
-default options and brace-expansion 5.0.x, which is what
-`actions/download-artifact` applies to its pattern. The pinned v8.0.2 bundles
-brace-expansion 5.0.0, and the 5.1 line that minimatch's `^5.0.8` range now
-resolves expands some malformed braces differently, so the fuzz check pins
-5.0.8. The selector does not promise every behavior of that action. `*`,
+default options and brace-expansion 5.0.x. The pinned
+`actions/download-artifact` v8.0.2 locks minimatch 10.1.1 and brace-expansion
+5.0.0. Ordinary patterns match the same way in both. In a 2026-12-14 run of
+5,405 generated patterns, 59 differed, mostly malformed braces, unclosed
+extglobs and escaped pipes. The fuzz check pins brace-expansion 5.0.8 because
+the 5.1 line expands some malformed braces differently. The selector does not
+promise every behavior of that action. `*`,
 `?`, `[...]`, `{a,b}` and `{1..3}` braces, and extglob (`@(a|b)`, `?()`,
 `+()`, `*()`, `!()`) all work. A leading `!` negates the whole pattern, so
 `!(a)*` is not an extglob. Artifact names have no path separator, so a
