@@ -144,6 +144,7 @@ class QualityFuzzContractTest(unittest.TestCase):
         self.assertIn("npm ci --ignore-scripts --prefix fuzz", runs)
         self.assertIn("RUN_ID", runs)
         self.assertIn('echo "differential seed: $seed"', runs)
+        self.assertIn('if [ "$GITHUB_EVENT_NAME" != pull_request ]', runs)
         self.assertIn("--seed", runs)
         self.assertEqual("20000", self.doc_env(job, "DIFFERENTIAL_PAIRS", "pull_request"))
         self.assertEqual("500000", self.doc_env(job, "DIFFERENTIAL_PAIRS", "schedule"))
