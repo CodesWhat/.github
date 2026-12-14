@@ -5,10 +5,10 @@
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2027-06-14
+effectiveUntil = 2027-06-14
 reason = "Affects minimatch.escape(), which the differential check never calls."
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-06-14
-reason = "Denial of service from a hostile pattern. The check generates its own patterns and limits the time for each one."
+effectiveUntil = 2027-06-14
+reason = "Needs optimizationLevel 2 or higher. The check uses the default, 1, and generates its own patterns."
