@@ -7,6 +7,11 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 ## 2026-12-14
 
+- `quality-report-aggregate.yml`: emoji ranges next to a class like
+  `[:alpha:]` in a `result_artifact_pattern` match the way minimatch does.
+
+## 2026-12-14 ([#99](https://github.com/CodesWhat/.github/pull/99))
+
 - `quality-report-aggregate.yml`: a `result_artifact_pattern` with an emoji in
   brackets, like `[😀]`, matches the way minimatch does.
 
