@@ -1026,6 +1026,259 @@ class QualityReportContractTest(unittest.TestCase):
             workflow.count("python3 .github/tests/quality_report_contract_test.py"),
         )
 
+    def test_unhashable_or_non_string_kind_is_a_contract_error(self):
+        error = QUALITY_REPORT["ContractError"]
+        for kind in ([], {}, [1], {"a": 1}, 1, 1.5, None, True):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(error, r"\$\.kind: expected one of"):
+                    QUALITY_REPORT["validate_document"]({"kind": kind})
+
+    def test_malformed_url_is_a_contract_error(self):
+        error = QUALITY_REPORT["ContractError"]
+        for value in ("https://[", "https://[::1", "https://a]b/", "https://[x]/"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(error, r"run\.url"):
+                    QUALITY_REPORT["require_url"](value, "$.run.url")
+        QUALITY_REPORT["require_url"]("https://github.com/a/b", "$.run.url")
+
+    def test_deeply_nested_json_is_a_contract_error_with_the_cause_kept(self):
+        error = QUALITY_REPORT["ContractError"]
+        # How deep json can go depends on the interpreter's stack, so force it.
+        with mock.patch("json.loads", side_effect=RecursionError("too deep")):
+            with self.assertRaisesRegex(error, "nested too deeply") as caught:
+                QUALITY_REPORT["load_json_text"]("[]", "doc.json")
+        self.assertIn("doc.json", str(caught.exception))
+        self.assertIsInstance(caught.exception.__cause__, RecursionError)
+        with self.assertRaises(error):
+            QUALITY_REPORT["parse_expected_targets"]("[" * 100000)
+
+    def test_validate_cli_exits_2_without_a_traceback_on_hostile_json(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for name, text in (
+                ("deep.json", "[" * 100000),
+                ("kind.json", '{"kind": []}'),
+            ):
+                path = Path(temp_dir) / name
+                path.write_text(text)
+                with self.subTest(name=name):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPT), "validate", str(path)],
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(2, result.returncode, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertIn("quality-report:", result.stderr)
+
+    def test_deep_nesting_is_a_contract_error_whatever_the_stack_size(self):
+        # json.loads raises RecursionError once the stack is exhausted, and how
+        # deep that is depends on the interpreter, so force it.
+        error = QUALITY_REPORT["ContractError"]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "target-result.json"
+            path.write_text("{}")
+            with mock.patch("json.loads", side_effect=RecursionError("deep")):
+                with self.assertRaisesRegex(error, "nested too deeply") as caught:
+                    QUALITY_REPORT["load_json_file"](path)
+                targets, errors = QUALITY_REPORT["collect_targets"](
+                    Path(temp_dir), ["a"], "fuzz", "go-fuzz"
+                )
+        self.assertIsInstance(caught.exception.__cause__, RecursionError)
+        self.assertEqual([], targets)
+        self.assertTrue(any("nested too deeply" in item for item in errors))
+
+    def test_aggregate_records_malformed_artifacts_beside_a_valid_one(self):
+        # The `kind: []` file aggregated fine before the unhashable-kind fix
+        # (validate_target_document compares with !=); it is kept as a
+        # malformed-neighbour case. The nesting fix is guarded by the
+        # in-process test above.
+        valid = (
+            FIXTURES / "complete" / "quality-result-stats" / "target-result.json"
+        ).read_text()
+
+        def mutate(input_dir):
+            shutil.rmtree(input_dir)
+            for name, text in (
+                ("quality-result-deep", "[" * 100000),
+                (
+                    "quality-result-kind",
+                    valid.replace('"kind": "target-result"', '"kind": []'),
+                ),
+                ("quality-result-stats", valid),
+            ):
+                (input_dir / name).mkdir(parents=True)
+                (input_dir / name / "target-result.json").write_text(text)
+
+        result, report, summary = self.aggregate(
+            "complete",
+            track="fuzz",
+            tool="go-fuzz",
+            expected=["internal/docker/FuzzDecodeStats"],
+            input_mutator=mutate,
+        )
+
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(report["completeness"]["complete"])
+        self.assertEqual(1, report["completeness"]["reported"])
+        self.assertEqual("error", report["outcome"])
+        self.assertTrue(
+            any(
+                "quality-result-deep" in e and "invalid JSON" in e
+                for e in report["errors"]
+            )
+        )
+        self.assertTrue(any("quality-result-kind" in e and ".kind:" in e for e in report["errors"]))
+        self.assertIn("## Contract errors", summary)
+
+    def target_text(self, fixture, name):
+        return (FIXTURES / fixture / name / "target-result.json").read_text()
+
+    def aggregate_texts(self, texts, track, tool, expected):
+        """Aggregate target-result texts, each in its own artifact directory."""
+
+        def mutate(input_dir):
+            shutil.rmtree(input_dir)
+            for index, text in enumerate(texts):
+                folder = input_dir / "quality-result-{0}".format(index)
+                folder.mkdir(parents=True)
+                (folder / "target-result.json").write_text(text, encoding="utf-8")
+
+        result, report, summary = self.aggregate(
+            "complete", track=track, tool=tool, expected=expected, input_mutator=mutate
+        )
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertEqual(0, self.validate_report(report).returncode)
+        self.assertIn("# Fixture quality report", summary)
+        self.assertIn("## Targets", summary)
+        return report, summary
+
+    def mutation_target(self, name, **metrics):
+        document = json.loads(self.target_text("native-score", "quality-result-ops-1"))
+        document["target"]["name"] = name
+        document["target"]["metrics"].update(metrics)
+        return document
+
+    def test_oversized_counts_are_contract_errors_not_decimal_errors(self):
+        error = QUALITY_REPORT["ContractError"]
+        for count in (10**26, 10**30, 2**53):
+            document = self.mutation_target(
+                "a",
+                tool_score_numerator=count,
+                tool_score_denominator=1,
+                tool_score_pct=100,
+            )
+            with self.subTest(count=count):
+                with self.assertRaises(error):
+                    QUALITY_REPORT["validate_target_document"](document)
+        document = self.mutation_target("a", tool_score_numerator=2**53 - 1)
+        document["target"]["metrics"].update(
+            tool_score_denominator=2**53 - 1, tool_score_pct=100.0
+        )
+        QUALITY_REPORT["validate_target_document"](document)
+
+    def test_aggregate_records_a_sum_past_the_integer_bound(self):
+        big = 2**53 - 1
+        texts = [
+            json.dumps(
+                self.mutation_target(
+                    name,
+                    killed=big,
+                    timeout=0,
+                    survived=0,
+                    no_coverage=0,
+                    tool_score_numerator=big,
+                    tool_score_denominator=big,
+                    tool_score_pct=100.0,
+                )
+            )
+            for name in ("a", "b", "c")
+        ]
+        report, _summary = self.aggregate_texts(
+            texts, "mutation", "stryker", ["a", "b", "c"]
+        )
+
+        self.assertFalse(report["completeness"]["complete"])
+        self.assertEqual("error", report["outcome"])
+        self.assertIsNone(report["metrics"])
+        self.assertTrue(any("exceed" in item for item in report["errors"]))
+
+    def test_aggregate_records_an_oversized_count_in_one_artifact(self):
+        text = json.dumps(
+            self.mutation_target(
+                "a", tool_score_numerator=10**26, tool_score_denominator=1,
+                tool_score_pct=100,
+            )
+        )
+        report, _summary = self.aggregate_texts([text], "mutation", "stryker", ["a"])
+
+        self.assertEqual(0, report["completeness"]["reported"])
+        self.assertTrue(any("integer" in item for item in report["errors"]))
+
+    def test_lone_surrogates_are_rejected_and_never_crash_the_outputs(self):
+        error = QUALITY_REPORT["ContractError"]
+        for text in ("bad \ud800 x", "\udfff", "a\udc00"):
+            document = json.loads(
+                self.target_text("crash", "quality-result-stats")
+            )
+            document["target"]["diagnostic"] = text
+            with self.subTest(text=text):
+                with self.assertRaises(error):
+                    QUALITY_REPORT["validate_target_document"](document)
+        with self.assertRaises(error):
+            QUALITY_REPORT["parse_expected_targets"]('["bad \\ud800 x"]')
+        with self.assertRaises(error):
+            QUALITY_REPORT["load_json_text"]('{"\\ud800": 1, "\\ud800": 2}', "src \ud800")
+
+    def test_aggregate_survives_lone_surrogates_in_every_position(self):
+        crash = self.target_text("crash", "quality-result-stats")
+        valid = self.target_text("complete", "quality-result-stats")
+        cases = {
+            "diagnostic": crash.replace("tool process exited 2", "bad \\ud800 x"),
+            "name": valid.replace("FuzzDecodeStats", "Fuzz\\udfffX"),
+            "unknown key": valid.replace(
+                '"kind": "target-result"', '"kind": "target-result", "\\ud800": 1'
+            ),
+            "metrics key": valid.replace('"budget_seconds"', '"\\udc00"'),
+            "duplicate key": valid.replace(
+                '"kind": "target-result"',
+                '"\\ud800": 1, "\\ud800": 2, "kind": "target-result"',
+            ),
+        }
+        for label, text in cases.items():
+            with self.subTest(label=label):
+                report, summary = self.aggregate_texts(
+                    [text, valid], "fuzz", "go-fuzz", ["internal/docker/FuzzDecodeStats"]
+                )
+                self.assertFalse(report["completeness"]["complete"])
+                summary.encode("utf-8")
+                json.dumps(report, ensure_ascii=False).encode("utf-8")
+
+    def test_aggregate_records_fuzz_elapsed_sums_that_overflow(self):
+        texts = []
+        for name in ("a", "b"):
+            document = json.loads(self.target_text("complete", "quality-result-stats"))
+            document["target"]["name"] = name
+            document["target"]["metrics"]["elapsed_seconds"] = 1e308
+            texts.append(json.dumps(document))
+        report, _summary = self.aggregate_texts(texts, "fuzz", "go-fuzz", ["a", "b"])
+
+        self.assertFalse(report["completeness"]["complete"])
+        self.assertIsNone(report["metrics"])
+        self.assertTrue(any("exceed" in item for item in report["errors"]))
+
+    def test_aggregate_survives_a_surrogate_in_the_expected_targets(self):
+        valid = self.target_text("complete", "quality-result-stats")
+        report, summary = self.aggregate_texts(
+            [valid], "fuzz", "go-fuzz", ["bad \ud800 x"]
+        )
+
+        self.assertFalse(report["completeness"]["complete"])
+        self.assertTrue(any("expected_targets" in item for item in report["errors"]))
+        summary.encode("utf-8")
+
     def aggregate(
         self,
         fixture,

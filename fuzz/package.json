@@ -1,0 +1,13 @@
+{
+  "name": "quality-fuzz",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reference minimatch for the select_artifacts differential check",
+  "license": "MIT",
+  "dependencies": {
+    "minimatch": "10.2.6"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.8"
+  }
+}
