@@ -9,3 +9,8 @@ profile/font_reference.svg
 
 # Agent worktrees / local agent state
 .claude/
+
+# Local CI script output and fixture build output
+artifacts/
+.github/tests/fixtures/e2e/node/dist/
+node_modules/

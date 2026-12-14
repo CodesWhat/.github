@@ -1,0 +1,11 @@
+{
+  "name": "e2e-node-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fixture package for the Reusable Workflows E2E run",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node build.js"
+  }
+}

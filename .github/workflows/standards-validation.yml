@@ -46,6 +46,9 @@ jobs:
           python3 .github/tests/tree_receipt_contract_test.py
           python3 .github/tests/commit_msg_hook_contract_test.py
           python3 .github/tests/test_wiring_contract_test.py
+          python3 .github/tests/composite_action_lint_contract_test.py
+          python3 .github/tests/reusable_workflows_e2e_contract_test.py
+          python3 .github/tests/security_scorecard_contract_test.py
 
       - name: Compile Python
         run: python3 scripts/validate_tracked_files.py python
@@ -75,13 +78,16 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
 
+      - name: Lint composite actions with shellcheck
+        run: python3 scripts/lint_composite_actions.py
+
       - name: Validate workflows with zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
           annotations: true
-          collect: workflows
-          inputs: .github/workflows/
+          collect: default
+          inputs: .github/workflows/ actions/
           online-audits: false
 
   codeql:
@@ -113,3 +119,33 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:python
+
+  codeql-actions:
+    name: CodeQL Actions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read  # Read workflow metadata
+      contents: read  # Check out workflow and action sources
+      security-events: write  # Upload CodeQL analysis
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: actions
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:actions

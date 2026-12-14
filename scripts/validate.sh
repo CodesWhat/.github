@@ -24,6 +24,9 @@ python3 .github/tests/changes_gate_contract_test.py
 python3 .github/tests/tree_receipt_contract_test.py
 python3 .github/tests/commit_msg_hook_contract_test.py
 python3 .github/tests/test_wiring_contract_test.py
+python3 .github/tests/composite_action_lint_contract_test.py
+python3 .github/tests/reusable_workflows_e2e_contract_test.py
+python3 .github/tests/security_scorecard_contract_test.py
 
 echo "==> compile python"
 python3 scripts/validate_tracked_files.py python
@@ -41,9 +44,16 @@ else
   echo "actionlint not installed locally; CI will run it"
 fi
 
+echo "==> composite actions"
+if command -v shellcheck >/dev/null 2>&1; then
+  python3 scripts/lint_composite_actions.py
+else
+  echo "shellcheck not installed locally; CI will run it"
+fi
+
 echo "==> zizmor"
 if command -v zizmor >/dev/null 2>&1; then
-  zizmor --no-online-audits .github/workflows/
+  zizmor --no-online-audits .github/workflows/ actions/
 else
   echo "zizmor not installed locally; CI will run it"
 fi
