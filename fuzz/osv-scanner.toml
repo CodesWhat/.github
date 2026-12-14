@@ -1,0 +1,14 @@
+# Advisories accepted for the fuzz-only reference matcher. Scorecard and
+# OSV-Scanner read this file. Nothing callers pin installs these packages.
+# Both are fixed only in minimatch 11, which matches some patterns differently
+# from the 10.x line the artifact selector follows.
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-06-14
+reason = "Affects minimatch.escape(), which the differential check never calls."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-06-14
+reason = "Denial of service from a hostile pattern. The check generates its own patterns and limits the time for each one."

@@ -187,14 +187,14 @@ class QualityFuzzContractTest(unittest.TestCase):
         self.assertEqual({"minimatch": version}, lock["packages"][""]["dependencies"])
         self.assertEqual(version, lock["packages"]["node_modules/minimatch"]["version"])
         # actions/download-artifact bundles brace-expansion 5.0.x; 5.1 expands
-        # some malformed braces differently, so the reference stays on 5.0.8.
-        self.assertEqual({"brace-expansion": "5.0.8"}, package["overrides"])
+        # some malformed braces differently, so the reference stays on 5.0.x.
+        self.assertEqual({"brace-expansion": "5.0.13"}, package["overrides"])
         braces = [
             entry["version"]
             for path, entry in lock["packages"].items()
             if path.endswith("node_modules/brace-expansion")
         ]
-        self.assertEqual(["5.0.8"], braces)
+        self.assertEqual(["5.0.13"], braces)
         self.assertEqual(version, differential_minimatch.EXPECTED_MINIMATCH)
 
     def test_renovate_leaves_the_fuzz_reference_alone(self):

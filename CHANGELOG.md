@@ -5,7 +5,7 @@ section is one promotion to `main`, and its pull request's merge commit is the
 SHA to pin. The Renovate preset is the exception: repositories read it from
 `main`, so a preset change applies on their next Renovate run.
 
-## 2026-12-14
+## 2026-12-14 ([#97](https://github.com/CodesWhat/.github/pull/97))
 
 ### Added
 
