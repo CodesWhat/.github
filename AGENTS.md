@@ -28,6 +28,10 @@ contract tests that pin the shapes other repositories depend on.
   shared configs (the `greptile.json` shape, the quality-report v1 contract,
   the reusable CI inputs). Change a contract test and its consumers together,
   never one side alone.
+- `fuzz/` and `.github/workflows/quality-fuzz.yml`: Atheris targets for the
+  quality-report parser and artifact selector, plus a differential check
+  against minimatch 10.2.6. The input logic is in `fuzz/harness.py` so
+  `quality_fuzz_contract_test.py` can run it without atheris or node.
 - `profile/`: the organization profile README plus generated SVG assets
   from `scripts/generate_profile_svg.py`. The untracked
   `profile/font_reference.svg` is user-owned; leave it alone.
@@ -52,6 +56,9 @@ contract tests that pin the shapes other repositories depend on.
   Open it as a PR into dev and merge it with `gh pr merge --merge`. A squash
   drops the link to `main`, and the promotion PR then conflicts. Once dev has
   that merge commit, open the promotion PR from dev to `main` and squash it.
+  Anything a caller would notice gets a line under Unreleased in `CHANGELOG.md`
+  in the PR that makes the change. Rename that heading to the date in the
+  reconcile PR, and link the previous section to its promotion PR.
   Verify promotions with tree equality
   (`git diff --quiet origin/main origin/dev/repository-standards`), never
   commit ancestry.
