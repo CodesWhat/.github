@@ -1,0 +1,217 @@
+name: Reusable Workflows E2E
+
+# Runs the reusable workflows and composite actions this repository ships
+# against tiny fixtures, so a change that breaks a consumer-facing contract
+# fails here before consumers pin it.
+#
+# Not called here:
+# - release-gate and main-is-released need push runs or release tags this
+#   repository doesn't have.
+# - greptile-summon posts a comment on the pull request.
+# - starchart-refresh writes to the repository.
+# Those have script-level contract tests instead.
+#
+# Local `./` refs carry a zizmor ignore[self-repository] comment because
+# actionlint 1.7.12 rejects the `$/` self-repository syntax zizmor prefers.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev/repository-standards
+    paths:
+      - .github/workflows/**
+      - actions/**
+      - quality-report/**
+      - scripts/ci/**
+      - .github/tests/fixtures/**
+
+permissions: {}
+
+concurrency:
+  group: reusable-workflows-e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node CI
+    # Grants everything the called workflow's jobs ask for, skipped jobs included.
+    permissions:
+      contents: read  # Check out the fixture
+    uses: ./.github/workflows/node-ci.yml  # zizmor: ignore[self-repository]
+    with:
+      module-directory: .github/tests/fixtures/e2e/node
+      lockfile-path: .github/tests/fixtures/e2e/node/package-lock.json
+      run-lint: true
+      run-test: true
+      run-build: true
+      artifact-namespace: e2e
+
+  go:
+    name: Go CI
+    # Grants everything the called workflow's jobs ask for, skipped jobs included.
+    permissions:
+      actions: read  # Workflow security job reads workflow metadata
+      contents: read  # Check out the fixture
+      security-events: write  # The CodeQL job asks for it even when skipped
+    uses: ./.github/workflows/go-ci.yml  # zizmor: ignore[self-repository]
+    with:
+      module-directory: .github/tests/fixtures/e2e/go
+      go-version-file: .github/tests/fixtures/e2e/go/go.mod
+      go-cache-dependency-path: .github/tests/fixtures/e2e/go/go.mod
+      run-test: true
+      run-lint: true
+      run-workflow-security: true
+      fuzzers-json: '[{"name":"FuzzAdd","pkg":"./"}]'
+      artifact-namespace: e2e
+
+  quality-results:
+    name: Quality Results
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read  # Check out the fixtures
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Upload config result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-result-config
+          path: .github/tests/fixtures/quality-report/v1/canonical-score/quality-result-config/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true  # A rerun uploads the same names again
+
+      - name: Upload filter result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-result-filter
+          path: .github/tests/fixtures/quality-report/v1/canonical-score/quality-result-filter/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true  # A rerun uploads the same names again
+
+  quality-report:
+    name: Quality Report
+    needs: quality-results
+    permissions:
+      actions: read  # List this run's artifacts and read run metadata
+      contents: read  # Check out the called workflow contract
+    uses: ./.github/workflows/quality-report-aggregate.yml  # zizmor: ignore[self-repository]
+    with:
+      track: mutation
+      tool: gremlins
+      policy: advisory
+      expected_targets: '["./internal/config","./internal/filter"]'
+      report_name: Reusable Workflows E2E
+      retention_days: 1
+
+  composite-actions:
+    name: Composite Actions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read  # Tree receipt verify reads workflow runs
+      contents: read  # Check out and read commits
+      pull-requests: read  # Changes gate lists the changed files
+      statuses: read  # Tree receipt verify reads commit statuses
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Gate on every path
+        id: gate-all
+        uses: ./actions/changes-gate  # zizmor: ignore[self-repository]
+        with:
+          patterns: "**"
+
+      - name: Gate on a path that cannot exist
+        id: gate-none
+        uses: ./actions/changes-gate  # zizmor: ignore[self-repository]
+        with:
+          patterns: e2e-fixture-path-that-does-not-exist/**
+
+      - name: Verify tree receipt
+        id: receipt
+        uses: ./actions/tree-receipt/verify  # zizmor: ignore[self-repository]
+
+      - name: Record tree receipt
+        uses: ./actions/tree-receipt/record  # zizmor: ignore[self-repository]
+
+      - name: Check composite action outputs
+        env:
+          GATE_ALL: ${{ steps.gate-all.outputs.run }}
+          GATE_NONE: ${{ steps.gate-none.outputs.run }}
+          RECEIPT_REUSE: ${{ steps.receipt.outputs.reuse }}
+        run: |
+          set -euo pipefail
+          test "$GATE_ALL" = "true" || { echo "changes-gate ** gave '$GATE_ALL', want true" >&2; exit 1; }
+          test "$GATE_NONE" = "false" || { echo "changes-gate missing path gave '$GATE_NONE', want false" >&2; exit 1; }
+          test "$RECEIPT_REUSE" = "false" || { echo "tree-receipt verify gave '$RECEIPT_REUSE', want false" >&2; exit 1; }
+
+  e2e:
+    name: Reusable Workflows E2E
+    if: always()
+    needs:
+      - node
+      - go
+      - quality-results
+      - quality-report
+      - composite-actions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Require every job and the expected report
+        env:
+          NODE_RESULT: ${{ needs.node.result }}
+          GO_RESULT: ${{ needs.go.result }}
+          QUALITY_RESULTS_RESULT: ${{ needs.quality-results.result }}
+          QUALITY_REPORT_RESULT: ${{ needs.quality-report.result }}
+          COMPOSITE_RESULT: ${{ needs.composite-actions.result }}
+          COMPLETENESS: ${{ needs.quality-report.outputs.completeness }}
+          REPORTED_TARGETS: ${{ needs.quality-report.outputs.reported_targets }}
+          CANONICAL_SCORE_PCT: ${{ needs.quality-report.outputs.canonical_score_pct }}
+        run: |
+          set -euo pipefail
+          failed=0
+          check() {
+            if [ "$2" != "$3" ]; then
+              echo "$1: got '$2', want '$3'" >&2
+              failed=1
+            fi
+          }
+          check node "$NODE_RESULT" success
+          check go "$GO_RESULT" success
+          check quality-results "$QUALITY_RESULTS_RESULT" success
+          check quality-report "$QUALITY_REPORT_RESULT" success
+          check composite-actions "$COMPOSITE_RESULT" success
+          check completeness "$COMPLETENESS" true
+          check reported_targets "$REPORTED_TARGETS" 2
+          check canonical_score_pct "$CANONICAL_SCORE_PCT" 80.00
+          exit "$failed"

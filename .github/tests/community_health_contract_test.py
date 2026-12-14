@@ -128,6 +128,7 @@ class CommunityHealthContractTest(unittest.TestCase):
 
         self.assertEqual(2, workflow.count("name: Standards Validation"))
         self.assertIn("    name: CodeQL\n", workflow)
+        self.assertIn("    name: CodeQL Actions\n", workflow)
         self.assertIn("  pull_request:\n", workflow)
         self.assertIn("      - main\n", workflow)
         self.assertIn("      - dev/repository-standards\n", workflow)
@@ -148,17 +149,32 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertIn("      contents: read  # Check out and validate repository files", validation_job)
         self.assertNotIn("write", validation_job)
 
-        codeql_job = workflow.split("\n  codeql:\n", 1)[1]
+        codeql_job, codeql_actions_job = workflow.split("\n  codeql:\n", 1)[1].split(
+            "\n  codeql-actions:\n", 1
+        )
         self.assertIn("      actions: read  # Read workflow metadata", codeql_job)
         self.assertIn("      contents: read  # Check out Python sources", codeql_job)
         self.assertIn("      security-events: write  # Upload CodeQL analysis", codeql_job)
+        self.assertIn("          languages: python\n", codeql_job)
+        self.assertIn("          category: /language:python\n", codeql_job)
+        self.assertNotIn("actions", codeql_job.split("languages:", 1)[1].split("\n", 1)[0])
+
+        self.assertTrue(codeql_actions_job.startswith("    name: CodeQL Actions\n"))
+        self.assertIn("      actions: read  # Read workflow metadata", codeql_actions_job)
+        self.assertIn(
+            "      contents: read  # Check out workflow and action sources", codeql_actions_job
+        )
+        self.assertIn("      security-events: write  # Upload CodeQL analysis", codeql_actions_job)
+        self.assertIn("          languages: actions\n", codeql_actions_job)
+        self.assertIn("          category: /language:actions\n", codeql_actions_job)
+        self.assertNotIn("python", codeql_actions_job)
 
         jobs = re.findall(
             r"^  ([a-z][a-z0-9-]+):$",
             workflow.split("\njobs:\n", 1)[1],
             re.MULTILINE,
         )
-        self.assertEqual(["validation", "codeql"], jobs)
+        self.assertEqual(["validation", "codeql", "codeql-actions"], jobs)
 
     def test_standards_workflow_pins_actions_and_runs_every_contract(self):
         workflow = self.read_text(".github/workflows/standards-validation.yml")
@@ -179,6 +195,9 @@ class CommunityHealthContractTest(unittest.TestCase):
             "zizmorcore/zizmor-action@",
             "github/codeql-action/init@",
             "languages: python",
+            "languages: actions",
+            "category: /language:python",
+            "category: /language:actions",
             "github/codeql-action/analyze@",
         ):
             self.assertIn(expected, workflow)
