@@ -1,0 +1,67 @@
+name: "Security: OpenSSF Scorecard"
+
+on:
+  push:
+    branches:
+      - main
+  branch_protection_rule:
+  schedule:
+    - cron: "7 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+# Scorecard rejects a published run whose job has run steps, env or defaults,
+# or actions it doesn't know. Keep this job to the four steps below.
+jobs:
+  analysis:
+    name: "Security: Scorecard Analysis"
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read  # Read workflow metadata
+      contents: read  # Check out the repository
+      security-events: write  # Upload the SARIF results
+      id-token: write  # Publish results to the Scorecard API (OIDC)
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.deps.dev:443
+            api.github.com:443
+            api.osv.dev:443
+            api.scorecard.dev:443
+            auth.docker.io:443
+            cgr.dev:443
+            fulcio.sigstore.dev:443
+            github.com:443
+            index.docker.io:443
+            oss-fuzz-build-logs.storage.googleapis.com:443
+            rekor.sigstore.dev:443
+            tuf-repo-cdn.sigstore.dev:443
+            www.bestpractices.dev:443
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload results
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif

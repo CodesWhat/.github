@@ -15,6 +15,15 @@ contract tests that pin the shapes other repositories depend on.
   composite actions consumers pin the same way. Each has its own README and
   contract test (`changes_gate_contract_test.py`,
   `tree_receipt_contract_test.py`).
+- `.github/workflows/reusable-workflows-e2e.yml`: calls the reusable
+  workflows and composite actions against the fixtures in
+  `.github/tests/fixtures/e2e/` (scripts in `scripts/ci/`), so a broken
+  contract fails here first. It skips release-gate, main-is-released,
+  greptile-summon and starchart-refresh, which need releases or write
+  access; those have script-level contract tests.
+- `.github/workflows/security-scorecard.yml`: OpenSSF Scorecard with
+  published results. Scorecard rejects run steps and unapproved actions in
+  that job, so keep it to the four steps it has.
 - `.github/tests/`: contract tests. These are the public API of the org's
   shared configs (the `greptile.json` shape, the quality-report v1 contract,
   the reusable CI inputs). Change a contract test and its consumers together,
@@ -43,9 +52,9 @@ contract tests that pin the shapes other repositories depend on.
 - After opening a promotion PR, check its code scanning result before
   approving. `main`'s ruleset blocks merges on open alerts at high or above,
   and CodeQL here only analyzes pull requests, on `refs/pull/<n>/merge`, so a
-  dev-branch query always returns 0 and proves nothing. Wait for an analysis
-  of the PR's current test merge commit, then count the open alerts on that
-  ref. With `n` set to the promotion PR number, run this in bash. It must
+  dev-branch query always returns 0 and proves nothing. Wait for both the
+  Python and Actions analyses of the PR's current test merge commit, then count
+  the open alerts on that ref. With `n` set to the promotion PR number, run this in bash. It must
   print 0:
 
   ```bash
@@ -54,7 +63,9 @@ contract tests that pin the shapes other repositories depend on.
   if merge="$(gh api "$repo/pulls/$n" --jq .merge_commit_sha)" &&
     analyses="$(gh api --paginate \
       "$repo/code-scanning/analyses?ref=$ref&per_page=100")" &&
-    jq -se --arg m "$merge" 'any(.[][]; .commit_sha == $m)' \
+    jq -se --arg m "$merge" '
+      ["/language:python", "/language:actions"]
+      - [.[][] | select(.commit_sha == $m) | .category] == []' \
       <<<"$analyses" >/dev/null &&
     alerts="$(gh api --paginate \
       "$repo/code-scanning/alerts?state=open&ref=$ref&per_page=100")" &&
@@ -63,7 +74,7 @@ contract tests that pin the shapes other repositories depend on.
       or .security_severity_level == "critical" or .severity == "error")]
       | length' <<<"$alerts"
   else
-    echo "check failed or no code scanning analysis of the merge commit yet"
+    echo "check failed or an analysis of the merge commit is missing"
   fi
   ```
 
@@ -94,4 +105,9 @@ bash scripts/validate.sh
 
 That script mirrors the Standards Validation CI job: contract tests, Python
 compile, YAML/JSON parse, markdownlint (with the separate profile config for
-`profile/README.md`), and actionlint/zizmor when installed locally.
+`profile/README.md`), and actionlint, shellcheck and zizmor when installed
+locally. zizmor covers `.github/workflows/` and `actions/`, and
+`scripts/lint_composite_actions.py` runs shellcheck over every composite
+action's `run` blocks, since actionlint skips `action.yml`. Standards
+Validation has a second CodeQL job for the `actions` language, separate from
+the Python one so the ruleset's existing check name and category stay put.
