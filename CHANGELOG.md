@@ -17,7 +17,8 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 - `quality-report-aggregate.yml`: a result file with a non-text `kind`, a
   malformed URL or very deep nesting is reported as an error. It used to crash
-  the aggregator before it wrote a report. SHA-pinned callers get this when they roll their pin.
+  the aggregator before it wrote a report. SHA-pinned callers get this when
+  they roll their pin.
 
 ### Changed
 

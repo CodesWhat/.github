@@ -1043,8 +1043,10 @@ class QualityReportContractTest(unittest.TestCase):
 
     def test_deeply_nested_json_is_a_contract_error_with_the_cause_kept(self):
         error = QUALITY_REPORT["ContractError"]
-        with self.assertRaisesRegex(error, "nested too deeply") as caught:
-            QUALITY_REPORT["load_json_text"]("[" * 100000, "doc.json")
+        # How deep json can go depends on the interpreter's stack, so force it.
+        with mock.patch("json.loads", side_effect=RecursionError("too deep")):
+            with self.assertRaisesRegex(error, "nested too deeply") as caught:
+                QUALITY_REPORT["load_json_text"]("[]", "doc.json")
         self.assertIn("doc.json", str(caught.exception))
         self.assertIsInstance(caught.exception.__cause__, RecursionError)
         with self.assertRaises(error):
@@ -1100,7 +1102,12 @@ class QualityReportContractTest(unittest.TestCase):
         self.assertFalse(report["completeness"]["complete"])
         self.assertEqual(1, report["completeness"]["reported"])
         self.assertEqual("error", report["outcome"])
-        self.assertTrue(any("nested too deeply" in e for e in report["errors"]))
+        self.assertTrue(
+            any(
+                "quality-result-deep" in e and "invalid JSON" in e
+                for e in report["errors"]
+            )
+        )
         self.assertTrue(any("quality-result-kind" in e and ".kind:" in e for e in report["errors"]))
         self.assertIn("## Contract errors", summary)
 
