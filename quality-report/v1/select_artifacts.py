@@ -984,12 +984,10 @@ def _part_matcher(glob, budget):
     if _DOT_STAR.fullmatch(glob):
         return lambda raw, units: units not in (".", "..") and units.startswith(".")
     kind, value, uflag = _translate_part(glob, budget)
-    if kind == "literal":
-        return lambda raw, units: raw == value
     if not uflag and units_glob != glob:
         kind, value, uflag = _translate_part(units_glob, budget)
-        if kind == "literal":
-            return lambda raw, units: units == value
+    if kind == "literal":
+        return lambda raw, units: units == value
     budget.spend_chars(len(value))
     try:
         compiled = re.compile(value)

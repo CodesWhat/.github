@@ -1217,6 +1217,22 @@ class QualityReportContractTest(unittest.TestCase):
         self.assertEqual(0, report["completeness"]["reported"])
         self.assertTrue(any("integer" in item for item in report["errors"]))
 
+    def test_a_class_holding_one_astral_character_matches_by_utf16_unit(self):
+        # Expected values are minimatch 10.2.6's. JavaScript sees two code
+        # units in the class, so it isn't the one-character class that
+        # minimatch turns into a literal.
+        for pattern, name, expected in (
+            ("[\U0001f600]x1x", "\U0001f600x1x", False),
+            ("a[\U0001f600]", "a\U0001f600", False),
+            ("[\\\U0001f600]x", "\U0001f600x", False),
+            ("[\U0001f600][\U0001f600]", "\U0001f600", True),
+            ("[\U0001f600]*", "\U0001f600x", True),
+            ("\U0001f600x", "\U0001f600x", True),
+            ("[\xe9]x", "\xe9x", True),
+        ):
+            with self.subTest(pattern=pattern, name=name):
+                self.assertIs(expected, SELECTOR_MODULE["matches"](name, pattern))
+
     def test_lone_surrogates_are_rejected_and_never_crash_the_outputs(self):
         error = QUALITY_REPORT["ContractError"]
         for text in ("bad \ud800 x", "\udfff", "a\udc00"):

@@ -7,13 +7,10 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 ## 2026-12-14
 
-### Added
+- `quality-report-aggregate.yml`: a `result_artifact_pattern` with an emoji in
+  brackets, like `[😀]`, matches the way minimatch does.
 
-- Fuzzing for the quality-report parser and the artifact pattern matcher, plus
-  a check that compares the matcher with real minimatch 10.2.6.
-- This changelog.
-
-### Fixed
+## 2026-12-14 ([#97](https://github.com/CodesWhat/.github/pull/97))
 
 - `quality-report-aggregate.yml`: a result file with very deep nesting, huge
   numbers or text that isn't valid Unicode is reported as an error. It used to
@@ -22,11 +19,11 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
   pin.
 - `quality_report.py validate`: a non-text `kind` or a malformed URL fails with
   a clear message instead of a traceback.
-
-### Changed
-
+- Added fuzzing for the quality-report parser and the artifact pattern matcher,
+  plus a check that compares the matcher with real minimatch 10.2.6.
 - `dev/repository-standards` has the same ruleset as `main`, so the sync before
   a promotion goes through a pull request.
+- Added this changelog.
 
 ## 2026-12-14 ([#93](https://github.com/CodesWhat/.github/pull/93))
 

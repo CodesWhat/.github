@@ -132,7 +132,12 @@ jobs:
       - name: Compare with minimatch
         run: |
           set -euo pipefail
-          seed=$((RUN_ID % 2147483647))
+          # A fixed seed keeps an unrelated pull request from failing on a new
+          # find. The weekly run explores new seeds.
+          seed=1
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            seed=$((RUN_ID % 2147483647))
+          fi
           echo "differential seed: $seed"
           python3 fuzz/differential_minimatch.py \
             --seed "$seed" \
