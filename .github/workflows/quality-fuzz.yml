@@ -1,0 +1,140 @@
+name: Quality Fuzz
+
+# Fuzzes the quality-report/v1 contract parser and the artifact selector with
+# Atheris, and checks the selector against real minimatch. Pull requests get a
+# short run; the weekly schedule and manual dispatch run long, on the default
+# branch for the schedule. The targets and their logic live in fuzz/.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev/repository-standards
+    paths:
+      - quality-report/**
+      - fuzz/**
+      - .github/workflows/quality-fuzz.yml
+  schedule:
+    - cron: "23 5 * * 3"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: quality-fuzz-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  atheris:
+    name: Atheris ${{ matrix.target }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    permissions:
+      contents: read  # Check out the fuzz targets and modules under test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: quality-report
+            script: fuzz_quality_report.py
+            timeout: 10
+          - target: select-artifacts
+            script: fuzz_select_artifacts.py
+            timeout: 25  # slow inputs are skipped after 3s of CPU
+    env:
+      FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '60' || '900' }}
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Atheris
+        run: python3 -m pip install --require-hashes -r fuzz/requirements.txt
+
+      - name: Build seed corpus
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 fuzz/harness.py "$TARGET" "$RUNNER_TEMP/seeds/$TARGET"
+
+      - name: Fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          SCRIPT: ${{ matrix.script }}
+          FUZZ_TIMEOUT: ${{ matrix.timeout }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/corpus/$TARGET" "$RUNNER_TEMP/crashes"
+          python3 "fuzz/$SCRIPT" \
+            "$RUNNER_TEMP/corpus/$TARGET" "$RUNNER_TEMP/seeds/$TARGET" \
+            -max_total_time="$FUZZ_SECONDS" \
+            -timeout="$FUZZ_TIMEOUT" \
+            -rss_limit_mb=2048 \
+            -max_len=4096 \
+            -print_final_stats=1 \
+            -artifact_prefix="$RUNNER_TEMP/crashes/$TARGET-"
+
+      - name: Upload crash inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-fuzz-crashes-${{ matrix.target }}
+          path: ${{ runner.temp }}/crashes
+          retention-days: 7
+          if-no-files-found: ignore
+
+  differential:
+    name: Differential minimatch
+    runs-on: ubuntu-26.04
+    timeout-minutes: 130
+    permissions:
+      contents: read  # Check out the selector and the differential check
+    env:
+      DIFFERENTIAL_PAIRS: ${{ github.event_name == 'pull_request' && '20000' || '500000' }}
+      DIFFERENTIAL_SECONDS: ${{ github.event_name == 'pull_request' && '600' || '6600' }}
+      RUN_ID: ${{ github.run_id }}
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: Install minimatch
+        run: npm ci --ignore-scripts --prefix fuzz
+
+      - name: Compare with minimatch
+        run: |
+          set -euo pipefail
+          seed=$((RUN_ID % 2147483647))
+          echo "differential seed: $seed"
+          python3 fuzz/differential_minimatch.py \
+            --seed "$seed" \
+            --pairs "$DIFFERENTIAL_PAIRS" \
+            --max-seconds "$DIFFERENTIAL_SECONDS"

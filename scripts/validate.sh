@@ -27,6 +27,7 @@ python3 .github/tests/test_wiring_contract_test.py
 python3 .github/tests/composite_action_lint_contract_test.py
 python3 .github/tests/reusable_workflows_e2e_contract_test.py
 python3 .github/tests/security_scorecard_contract_test.py
+python3 .github/tests/quality_fuzz_contract_test.py
 
 echo "==> compile python"
 python3 scripts/validate_tracked_files.py python
