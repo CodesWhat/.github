@@ -1,0 +1,112 @@
+# Changelog
+
+Other repositories pin the workflows and actions here by full commit SHA. Each
+section is one promotion to `main`, and its pull request's merge commit is the
+SHA to pin. The Renovate preset is the exception: repositories read it from
+`main`, so a preset change applies on their next Renovate run.
+
+## Unreleased
+
+### Added
+
+- Fuzzing for the quality-report parser and the artifact pattern matcher, plus
+  a check that compares the matcher with real minimatch 10.2.6.
+- This changelog.
+
+### Fixed
+
+- `quality-report-aggregate.yml`: a result file with very deep nesting, huge
+  numbers or text that isn't valid Unicode is reported as an error. It used to
+  crash the aggregator before it finished writing the report. Counts above
+  2^53 - 1 are now rejected. SHA-pinned callers get this when they roll their
+  pin.
+- `quality_report.py validate`: a non-text `kind` or a malformed URL fails with
+  a clear message instead of a traceback.
+
+### Changed
+
+- `dev/repository-standards` has the same ruleset as `main`, so the sync before
+  a promotion goes through a pull request.
+
+## 2026-12-14 ([#93](https://github.com/CodesWhat/.github/pull/93))
+
+No workflow or action that callers pin has changed.
+
+- Added OpenSSF Scorecard, CodeQL for GitHub Actions, and a pull request
+  workflow that runs the shared workflows against small fixtures.
+- zizmor and shellcheck now cover the composite actions.
+
+## 2026-12-14 ([#91](https://github.com/CodesWhat/.github/pull/91))
+
+- Updated setup-go to v7.1.0, codeql-action to v4.39.5, qlty-action to v2.8.1,
+  harden-runner to v2.23.0 and zizmor-action to v0.9.2. The newer zizmor can
+  report findings the old one didn't.
+
+## 2026-12-08 ([#90](https://github.com/CodesWhat/.github/pull/90))
+
+- Renovate preset: digest updates with no release timestamp no longer stay
+  pending forever.
+
+## 2026-12-07 ([#88](https://github.com/CodesWhat/.github/pull/88))
+
+- Renovate preset: npm updates wait 14 days. An inherited preset had cut that
+  to 3.
+- `main-is-released.yml`: tag checks no longer pipe into `grep -q`. Results are
+  the same.
+
+## 2026-11-27 ([#85](https://github.com/CodesWhat/.github/pull/85))
+
+- `quality-report-aggregate.yml`: `result_artifact_pattern` follows minimatch
+  10.2.6 default options, extglob included. Patterns past the work limits fail
+  with an error.
+
+## 2026-11-26 ([#81](https://github.com/CodesWhat/.github/pull/81))
+
+- `main-is-released.yml`: passes when any tag on HEAD is a release tag.
+- `release-gate.yml`: reads up to 1,000 runs, the most the API returns.
+- `quality-report-aggregate.yml`: counts only artifacts from the current
+  attempt. "Re-run failed jobs" now reports incomplete, so rerun all jobs.
+- `starchart-refresh.yml`: API calls retry with timeouts, and the push rebases
+  and retries.
+
+## 2026-11-24 ([#79](https://github.com/CodesWhat/.github/pull/79))
+
+- Updated harden-runner to v2.22.4 and codeql-action to v4.39.3.
+
+## 2026-11-24 ([#76](https://github.com/CodesWhat/.github/pull/76))
+
+- Added the `actions/tree-receipt` composite actions, and fixed
+  `actions/changes-gate` so an error means the gated job runs.
+
+## 2026-11-22 ([#71](https://github.com/CodesWhat/.github/pull/71))
+
+- `node-ci.yml`: the `node-version` default is 26, up from 24.
+- Added the `actions/changes-gate` composite action.
+
+## 2026-11-18 ([#66](https://github.com/CodesWhat/.github/pull/66))
+
+- `go-ci.yml` and `node-ci.yml`: new optional `artifact-namespace` input, empty
+  by default.
+
+## 2026-11-18 ([#64](https://github.com/CodesWhat/.github/pull/64))
+
+- quality-report: oversized numbers are reported as contract errors, and
+  fast-check failures need both `seed` and `path`.
+
+## 2026-11-17 ([#62](https://github.com/CodesWhat/.github/pull/62))
+
+- Updated zizmor-action to v0.8.1, codeql-action to v4.39.2 and qlty-action to
+  v2.5.0. Callers that run the workflow-security job in block mode must allow
+  `pypi.org:443` and `files.pythonhosted.org:443`.
+
+## 2026-10-31 ([#59](https://github.com/CodesWhat/.github/pull/59))
+
+- Updated harden-runner to v2.22.3, which fixes DNS failures on hosted runners.
+
+## 2026-10-26 ([#56](https://github.com/CodesWhat/.github/pull/56))
+
+- Every workflow runs on `ubuntu-26.04`. Python is 3.14 on that image, and
+  native builds and system packages can behave differently.
+
+Earlier promotions are listed in the
+[merged pull requests to main](https://github.com/CodesWhat/.github/pulls?q=is%3Apr+is%3Amerged+base%3Amain).

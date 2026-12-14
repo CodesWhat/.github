@@ -118,8 +118,13 @@ Completeness requires fresh results for every expected target. The aggregate
 job downloads only artifacts matching `result_artifact_pattern` that were
 created strictly after the current attempt started, selected by explicit
 artifact ID. The compatibility target is minimatch 10.2.6 with its
-default options, which is what `actions/download-artifact` applies to its
-pattern; the selector does not promise every behavior of that action. `*`,
+default options and brace-expansion 5.0.x. The pinned
+`actions/download-artifact` v8.0.2 locks minimatch 10.1.1 and brace-expansion
+5.0.0. Ordinary patterns match the same way in both. In a 2026-12-14 run of
+5,405 generated patterns, 59 differed, mostly malformed braces, unclosed
+extglobs and escaped pipes. The fuzz check pins brace-expansion 5.0.8 because
+the 5.1 line expands some malformed braces differently. The selector does not
+promise every behavior of that action. `*`,
 `?`, `[...]`, `{a,b}` and `{1..3}` braces, and extglob (`@(a|b)`, `?()`,
 `+()`, `*()`, `!()`) all work. A leading `!` negates the whole pattern, so
 `!(a)*` is not an extglob. Artifact names have no path separator, so a
@@ -168,6 +173,11 @@ artifacts.
 Native runner adapters and product callers are intentionally outside this
 foundation change. Each migration supplies and tests its own mapping from
 native output into the target-result contract.
+
+The parser and the artifact selector are fuzzed here too: `Quality Fuzz` runs
+Atheris targets and a differential check against minimatch 10.2.6 with
+brace-expansion 5.0.x (`fuzz/`), briefly on pull requests and long on a weekly
+schedule.
 
 ## Risks and controls
 

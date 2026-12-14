@@ -54,8 +54,18 @@ RFC3339_PATTERN = re.compile(
 )
 
 
+# Counts stay within the largest integer every JSON implementation reads back
+# exactly, which also keeps percentage() far inside Decimal's precision.
+MAX_INTEGER = 2**53 - 1
+
+
 class ContractError(ValueError):
-    pass
+    def __init__(self, message=""):
+        # Messages quote untrusted text, which can hold lone surrogates that
+        # no UTF-8 stream (summary.md, stderr) can encode.
+        super().__init__(
+            str(message).encode("utf-8", "backslashreplace").decode("utf-8")
+        )
 
 
 def reject_constant(value):
@@ -78,6 +88,10 @@ def load_json_text(text, source):
             object_pairs_hook=reject_duplicate_keys,
             parse_constant=reject_constant,
         )
+    except RecursionError as error:
+        raise ContractError(
+            "{0}: invalid JSON: nested too deeply".format(source)
+        ) from error
     except (ValueError, ContractError) as error:
         raise ContractError("{0}: invalid JSON: {1}".format(source, error)) from error
 
@@ -112,6 +126,12 @@ def require_object(value, path, required, optional=()):
 def require_string(value, path, *, pattern=None, max_length=None):
     if not isinstance(value, str) or not value or "\n" in value or "\r" in value:
         raise ContractError("{0}: expected non-empty single-line string".format(path))
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise ContractError(
+            "{0}: expected text that encodes as UTF-8".format(path)
+        ) from error
     if max_length is not None and len(value) > max_length:
         raise ContractError(
             "{0}: expected at most {1} characters".format(path, max_length)
@@ -133,6 +153,10 @@ def require_enum(value, path, choices):
 def require_integer(value, path, *, minimum=0):
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
         raise ContractError("{0}: expected integer >= {1}".format(path, minimum))
+    if value > MAX_INTEGER:
+        raise ContractError(
+            "{0}: expected integer <= {1}".format(path, MAX_INTEGER)
+        )
     return value
 
 
@@ -163,7 +187,10 @@ def require_percentage(value, path, *, nullable=False):
 
 def require_url(value, path):
     require_string(value, path)
-    parsed = urlparse(value)
+    try:
+        parsed = urlparse(value)
+    except ValueError as error:
+        raise ContractError("{0}: expected HTTPS URL".format(path)) from error
     if parsed.scheme != "https" or not parsed.netloc:
         raise ContractError("{0}: expected HTTPS URL".format(path))
 
@@ -308,6 +335,21 @@ def validate_target_document(document, path="$"):
     return document
 
 
+def require_aggregate_in_bounds(metrics):
+    for field, value in metrics.items():
+        if isinstance(value, bool) or value is None or isinstance(value, str):
+            continue
+        if isinstance(value, int) and value > MAX_INTEGER:
+            raise ContractError(
+                "aggregate {0} exceeds the integer limit {1}".format(
+                    field, MAX_INTEGER
+                )
+            )
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ContractError("aggregate {0} exceeds the number range".format(field))
+    return metrics
+
+
 def aggregate_mutation_metrics(targets):
     metrics = {field: 0 for field in MUTATION_COUNT_FIELDS}
     definitions = set()
@@ -324,6 +366,7 @@ def aggregate_mutation_metrics(targets):
         raise ContractError("target results use inconsistent native score definitions")
     metrics["detected"] = metrics["killed"] + metrics["timeout"]
     metrics["missed"] = metrics["survived"] + metrics["no_coverage"]
+    require_aggregate_in_bounds(metrics)
     metrics["canonical_score_pct"] = percentage(
         metrics["detected"], metrics["detected"] + metrics["missed"]
     )
@@ -335,20 +378,23 @@ def aggregate_mutation_metrics(targets):
 
 
 def aggregate_fuzz_metrics(targets):
-    metrics = {
-        "declared_budget_seconds": sum(
-            target["metrics"]["budget_seconds"] for target in targets
-        ),
-        "elapsed_seconds": sum(
-            target["metrics"]["elapsed_seconds"] for target in targets
-        ),
-    }
+    try:
+        metrics = {
+            "declared_budget_seconds": sum(
+                target["metrics"]["budget_seconds"] for target in targets
+            ),
+            "elapsed_seconds": sum(
+                target["metrics"]["elapsed_seconds"] for target in targets
+            ),
+        }
+    except OverflowError as error:
+        raise ContractError("aggregate elapsed_seconds exceeds the number range") from error
     for field in ("executions", "new_interesting_inputs"):
         if all(field in target["metrics"] for target in targets):
             metrics[field] = sum(target["metrics"][field] for target in targets)
         else:
             metrics[field] = None
-    return metrics
+    return require_aggregate_in_bounds(metrics)
 
 
 def derive_outcome(targets, errors):
@@ -520,7 +566,7 @@ def validate_document(document):
     if not isinstance(document, dict):
         raise ContractError("$: expected object")
     kind = document.get("kind")
-    if kind not in KINDS:
+    if not isinstance(kind, str) or kind not in KINDS:
         raise ContractError("$.kind: expected one of report, target-result")
     if kind == "target-result":
         return validate_target_document(document)
@@ -638,7 +684,7 @@ def append_lines(path, values):
     if path is None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as output:
+    with path.open("a", encoding="utf-8") as output:
         for key, value in values.items():
             output.write("{0}={1}\n".format(key, value))
 
@@ -711,9 +757,9 @@ def command_aggregate(args):
     args.output_dir.mkdir(parents=True, exist_ok=True)
     summary = build_summary(report)
     (args.output_dir / "report.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n"
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
-    (args.output_dir / "summary.md").write_text(summary)
+    (args.output_dir / "summary.md").write_text(summary, encoding="utf-8")
     append_lines(
         args.github_output,
         {
@@ -735,7 +781,7 @@ def command_aggregate(args):
     )
     if args.github_step_summary is not None:
         args.github_step_summary.parent.mkdir(parents=True, exist_ok=True)
-        with args.github_step_summary.open("a") as step_summary:
+        with args.github_step_summary.open("a", encoding="utf-8") as step_summary:
             step_summary.write(summary)
     return 0 if completeness["complete"] and report["outcome"] == "passed" else 1
 
