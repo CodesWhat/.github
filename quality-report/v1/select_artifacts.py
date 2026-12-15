@@ -349,6 +349,13 @@ def _utf16_units(text):
     return "".join(chr(unit) for unit in struct.unpack("<%dH" % (len(raw) // 2), raw))
 
 
+def _join_surrogates(text):
+    """Undo _utf16_units: pair up surrogates and keep lone ones."""
+    return text.encode("utf-16-le", "surrogatepass").decode(
+        "utf-16-le", "surrogatepass"
+    )
+
+
 # posix class -> (unicode general categories, extra characters, negated)
 _POSIX_CLASSES = [
     ("[:alnum:]", ("L", "Nl", "Nd"), "", False),
@@ -983,9 +990,11 @@ def _part_matcher(glob, budget):
         return lambda raw, units: not units.startswith(".") and "." in units
     if _DOT_STAR.fullmatch(glob):
         return lambda raw, units: units not in (".", "..") and units.startswith(".")
-    kind, value, uflag = _translate_part(glob, budget)
-    if not uflag and units_glob != glob:
-        kind, value, uflag = _translate_part(units_glob, budget)
+    # minimatch walks the pattern by UTF-16 code unit. A regexp with the u flag
+    # then reads each surrogate pair in the result as one character.
+    kind, value, uflag = _translate_part(units_glob, budget)
+    if uflag:
+        value = _join_surrogates(value)
     if kind == "literal":
         return lambda raw, units: units == value
     budget.spend_chars(len(value))

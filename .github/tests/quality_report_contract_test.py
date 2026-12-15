@@ -1233,6 +1233,17 @@ class QualityReportContractTest(unittest.TestCase):
             with self.subTest(pattern=pattern, name=name):
                 self.assertIs(expected, SELECTOR_MODULE["matches"](name, pattern))
 
+    def test_a_posix_class_pattern_still_reads_ranges_by_utf16_unit(self):
+        # Expected values are minimatch 10.2.6's. The posix class turns on the
+        # u flag, but minimatch has already split the pattern into code units.
+        for pattern, name, expected in (
+            ("[![:alpha:]]*[^\U0001f601-!]", "\U0001f601\xe9", True),
+            ("[[:alpha:]!][^\U0001d11e-!]", "!\xe9", True),
+            ("[[:alpha:]\U0001f600]x", "\U0001f600x", True),
+        ):
+            with self.subTest(pattern=pattern, name=name):
+                self.assertIs(expected, SELECTOR_MODULE["matches"](name, pattern))
+
     def test_lone_surrogates_are_rejected_and_never_crash_the_outputs(self):
         error = QUALITY_REPORT["ContractError"]
         for text in ("bad \ud800 x", "\udfff", "a\udc00"):
