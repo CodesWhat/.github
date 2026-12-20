@@ -28,6 +28,33 @@ class CommunityHealthContractTest(unittest.TestCase):
 
         self.assertEqual([], missing, f"missing community health files: {missing}")
 
+    def test_repository_guide_links_to_consumer_docs(self):
+        readme = self.read_text("README.md")
+        links = re.findall(r"\]\(([^)]+)\)", readme)
+        for path in (
+            "REPOSITORY_ONBOARDING.md",
+            "CHANGELOG.md",
+            "actions/changes-gate/README.md",
+            "actions/tree-receipt/README.md",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, links)
+                self.assertTrue((ROOT / path).is_file())
+
+    def test_question_routing_is_visible_before_opening_the_form(self):
+        form = self.read_text(".github/ISSUE_TEMPLATE/question.yml")
+        description = re.search(r"^description: (.+)$", form, re.MULTILINE)
+        self.assertIsNotNone(description)
+        self.assertIn("Discussions", description.group(1))
+        self.assertIn("Community", description.group(1))
+        self.assertIn("ask here", description.group(1))
+        self.assertIn("security@codeswhat.com", form)
+
+    def test_december_range_fix_links_to_its_promotion(self):
+        changelog = self.read_text("CHANGELOG.md")
+        heading = re.search(r"^## 2026-12-14.*$", changelog, re.MULTILINE).group()
+        self.assertIn("[#102](https://github.com/CodesWhat/.github/pull/102)", heading)
+
     def test_codeowners_has_org_catch_all(self):
         codeowners = self.read_text(".github/CODEOWNERS")
 
