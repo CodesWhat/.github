@@ -30,6 +30,8 @@ class CommunityHealthContractTest(unittest.TestCase):
 
     def test_repository_guide_links_to_consumer_docs(self):
         readme = self.read_text("README.md")
+        self.assertIn("base%3Amain+head%3Adev%2Frepository-standards", readme)
+        self.assertIn("## Community", readme)
         links = re.findall(r"\]\(([^)]+)\)", readme)
         for path in (
             "REPOSITORY_ONBOARDING.md",
@@ -48,12 +50,14 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertIn("Discussions", description.group(1))
         self.assertIn("Community", description.group(1))
         self.assertIn("ask here", description.group(1))
+        self.assertIn("If the project README has a Community section", form)
         self.assertIn("security@codeswhat.com", form)
 
     def test_december_range_fix_links_to_its_promotion(self):
         changelog = self.read_text("CHANGELOG.md")
-        heading = re.search(r"^## 2026-12-14.*$", changelog, re.MULTILINE).group()
-        self.assertIn("[#102](https://github.com/CodesWhat/.github/pull/102)", heading)
+        sections = re.split(r"^## ", changelog, flags=re.MULTILINE)
+        section = next(s for s in sections if s.startswith("2026-12-14 ([#102](https://github.com/CodesWhat/.github/pull/102))"))
+        self.assertIn("emoji ranges next to a class", section)
 
     def test_codeowners_has_org_catch_all(self):
         codeowners = self.read_text(".github/CODEOWNERS")
