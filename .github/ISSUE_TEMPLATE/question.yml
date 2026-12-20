@@ -1,11 +1,17 @@
 name: Question or help
-description: Ask about setup, usage, or project behavior
+description: Use Discussions if enabled. Look for Community in the README. Otherwise ask here.
 labels: ["question"]
 body:
   - type: markdown
     attributes:
       value: |
-        Check the README, documentation, and existing issues first. Email security@codeswhat.com instead of asking publicly about a suspected vulnerability.
+        Use Discussions for setup questions and ideas when available.
+        If the project README has a Community section, check it for links.
+        If the project has no Discussions tab, ask your question here.
+
+        Use the bug report form for reproducible problems and the feature
+        request form for specific changes. Email security@codeswhat.com
+        privately about suspected vulnerabilities.
 
   - type: textarea
     id: question

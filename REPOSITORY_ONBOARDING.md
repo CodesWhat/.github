@@ -228,12 +228,10 @@ enforce it; see section 4.
 `maintenance/*` that is tagged on merge. There is no documentation, README, or
 generated-asset exception: a second path into `main` is a second thing that
 drifts, and an incorrect README is a defect in the released version like any
-other. Fix it on a hotfix branch and cut a patch release. For that to stay
-honest, a documentation-only release must skip artifact publication —
-GoReleaser, signing, deb/rpm, Homebrew, npm — or maintainers will route around
-the rule. Generated assets committed to the repository, such as a chart
-SVG, regenerate at the release cut rather than on a schedule that commits to a
-branch, so they cannot change underneath a tag.
+other. Fix it on a hotfix branch and cut a patch release. For a
+documentation-only release, skip artifact publication, including GoReleaser,
+signing, deb/rpm, Homebrew and npm. Regenerate tracked assets such as chart
+SVGs at the release cut so a scheduled commit cannot change them under a tag.
 
 Adopting this on a repository whose `main` is already ahead of its newest tag
 means cutting a release at the next appropriate boundary. Never move published
