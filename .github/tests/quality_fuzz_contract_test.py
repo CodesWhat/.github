@@ -212,6 +212,19 @@ class QualityFuzzContractTest(unittest.TestCase):
         shared = json.loads((ROOT / "renovate-config.json").read_text(encoding="utf-8"))
         self.assertNotIn("fuzz/package.json", json.dumps(shared))
 
+    def test_renovate_keeps_fuzz_python_within_atheris_wheel_support(self):
+        config = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+        rules = [
+            rule for rule in config["packageRules"]
+            if rule.get("matchPackageNames") == ["actions/python-versions"]
+        ]
+
+        self.assertEqual(1, len(rules))
+        rule = rules[0]
+        self.assertEqual(["github-actions"], rule["matchManagers"])
+        self.assertEqual([".github/workflows/quality-fuzz.yml"], rule["matchFileNames"])
+        self.assertEqual("<3.15", rule["allowedVersions"])
+
     def test_minimatch_lock_entries_are_integrity_pinned(self):
         lock = json.loads((FUZZ / "package-lock.json").read_text(encoding="utf-8"))
         for path, entry in lock["packages"].items():
