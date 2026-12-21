@@ -6,10 +6,12 @@ actions and default issue forms. The published versions live on `main`.
 Start with the [repository onboarding checklist](REPOSITORY_ONBOARDING.md)
 when setting up a repository.
 
-Using a [workflow](.github/workflows) or action for the first time? Check that
-its path exists on `main`. In the [changelog](CHANGELOG.md), open the pull
-request for the latest promotion to `main`. Copy its full merge commit SHA
-after `@` in your `uses` line.
+Using a [workflow](.github/workflows) or action for the first time? In the
+[changelog](CHANGELOG.md), open the pull request for the latest promotion
+to `main`. Open its merge commit and select **Browse files**. Check the
+exact path from your `uses` line in that commit. For a workflow, look for
+the YAML file. For an action, look for `action.yml` in the action directory.
+Copy that commit’s full SHA after `@` in your `uses` line.
 
 To update an existing pin, find the changelog
 entry that describes the change you need. Open the pull request linked in
