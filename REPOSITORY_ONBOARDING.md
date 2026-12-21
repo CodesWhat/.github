@@ -360,8 +360,10 @@ Add these only when the behavior exists:
   the reusable workflows. `actions/changes-gate` tells a PR whether any file
   that matters changed, so docs-only PRs can skip heavy jobs.
   `actions/tree-receipt` lets the promotion PR and the push to `main` reuse a
-  trusted earlier run for the same tree, and falls back to a full run on any
-  doubt. Their READMEs document the inputs.
+  trusted earlier run for the same tree. In the
+  [tree receipt example](actions/tree-receipt/README.md#usage), a failed
+  `verify` job triggers a full build and fails the final gate even if the
+  build passes. Both action READMEs document the inputs.
 
 ### Qlty
 
