@@ -53,6 +53,13 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertIn("If the project README has a Community section", form)
         self.assertIn("security@codeswhat.com", form)
 
+    def test_question_form_allows_questions_without_previous_attempts(self):
+        form = self.read_text(".github/ISSUE_TEMPLATE/question.yml")
+        self.assertRegex(form, r"(?m)^    id: attempted$")
+        required_fields = self.required_form_ids(form)
+        self.assertIn("question", required_fields)
+        self.assertNotIn("attempted", required_fields)
+
     def test_december_range_fix_links_to_its_promotion(self):
         changelog = self.read_text("CHANGELOG.md")
         sections = re.split(r"^## ", changelog, flags=re.MULTILINE)
@@ -301,6 +308,22 @@ class CommunityHealthContractTest(unittest.TestCase):
     def test_font_reference_is_local_only(self):
         gitignore = self.read_text(".gitignore")
         self.assertIn("profile/font_reference.svg", gitignore.splitlines())
+
+    def test_profile_offers_a_text_link_for_contact(self):
+        profile = self.read_text("profile/README.md")
+        self.assertRegex(
+            profile, r"(?<!!)\[[^\]\n]+\]\(mailto:hello@codeswhat\.com\)"
+        )
+
+    def test_profile_banner_does_not_link_back_to_the_organization(self):
+        profile = self.read_text("profile/README.md")
+        self.assertNotRegex(profile, r'<a\b[^>]*\bhref="https://github\.com/CodesWhat/?"')
+
+    def test_profile_artwork_leaves_contact_in_the_readme(self):
+        for mode in ("dark", "light"):
+            with self.subTest(mode=mode):
+                svg = self.read_text(f"profile/{mode}_mode.svg")
+                self.assertNotIn("reach out", svg.lower())
 
     def test_profile_generator_reproduces_committed_assets(self):
         generator = ROOT / "scripts/generate_profile_svg.py"
