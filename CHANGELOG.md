@@ -7,6 +7,12 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 ## 2026-12-20
 
+- The question form now tells you where to ask about shared workflows and
+  actions without sending you back to the README.
+- The organization profile links to the project catalogue under “Browse the tools”.
+
+## 2026-12-20 ([#109](https://github.com/CodesWhat/.github/pull/109))
+
 - The organization profile now has a direct email link below the artwork.
 - You can ask a question before installing a tool or trying any commands.
   The question form makes prior steps optional.

@@ -1,13 +1,14 @@
 name: Question or help
-description: Use Discussions if enabled. Look for Community in the README. Otherwise ask here.
+description: Use Discussions if available. Otherwise, ask here.
 labels: ["question"]
 body:
   - type: markdown
     attributes:
       value: |
-        Use Discussions for setup questions and ideas when available.
-        If the project README has a Community section, check it for links.
-        If the project has no Discussions tab, ask your question here.
+        In CodesWhat/.github, ask questions about shared workflows and actions here.
+
+        In other projects, use Discussions for setup questions and ideas.
+        If there’s no Discussions tab, ask here.
 
         Use the bug report form for reproducible problems and the feature
         request form for specific changes. Email security@codeswhat.com
