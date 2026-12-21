@@ -4,7 +4,7 @@
 </picture>
 
 CodesWhat: small, sharp tools from one developer and a lot of agents.
-[Browse the tools](https://codeswhat.com).
+[Browse the tools](https://codeswhat.com/#specimens).
 
 If you’d like to build better worlds together (we mean software),
 email [hello@codeswhat.com](mailto:hello@codeswhat.com).

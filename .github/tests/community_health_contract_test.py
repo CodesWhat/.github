@@ -47,6 +47,8 @@ class CommunityHealthContractTest(unittest.TestCase):
         readme = self.read_text("README.md")
         guidance = " ".join(readme.split())
         self.assertIn("entry that describes the change you need", guidance)
+        self.assertIn("workflow or action itself", guidance)
+        self.assertIn("keep your current pin", guidance.lower())
         self.assertIn("merged promotions", guidance)
         self.assertIn("Files changed", guidance)
         self.assertIn("added your entry to `CHANGELOG.md`", guidance)
@@ -98,6 +100,8 @@ class CommunityHealthContractTest(unittest.TestCase):
                 matches = [s for s in sections if s.splitlines()[:1] == [heading]]
                 self.assertEqual(1, len(matches))
                 self.assertIn(change, matches[0])
+                if number == 118:
+                    self.assertIn("Documentation only", matches[0])
 
     def test_codeowners_has_org_catch_all(self):
         codeowners = self.read_text(".github/CODEOWNERS")
@@ -350,7 +354,7 @@ class CommunityHealthContractTest(unittest.TestCase):
 
     def test_profile_labels_the_link_to_the_tool_catalogue(self):
         profile = self.read_text("profile/README.md")
-        self.assertIn("[Browse the tools](https://codeswhat.com)", profile)
+        self.assertIn("[Browse the tools](https://codeswhat.com/#specimens)", profile)
 
     def test_profile_banner_does_not_link_back_to_the_organization(self):
         profile = self.read_text("profile/README.md")

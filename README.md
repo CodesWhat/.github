@@ -8,14 +8,16 @@ when setting up a repository.
 
 To pin a [workflow](.github/workflows) or action, find the [changelog](CHANGELOG.md)
 entry that describes the change you need. Open the pull request linked in
-that entry’s heading.
+that entry’s heading and check **Files changed**.
 
 If the heading has no link, open the
 [merged promotions](https://github.com/CodesWhat/.github/pulls?q=is%3Apr+is%3Amerged+base%3Amain+head%3Adev%2Frepository-standards).
 Several promotions can share a date. Open each candidate’s **Files changed**
 tab and look for the one that added your entry to `CHANGELOG.md`.
 
-Copy that pull request’s full merge commit SHA after `@` in your `uses` line.
+If the promotion only updates documentation, keep your current pin.
+If it changes the workflow or action itself or a script it runs, copy the
+pull request’s full merge commit SHA after `@` in your `uses` line.
 
 - [Changes gate](actions/changes-gate/README.md) skips expensive jobs when
   a pull request changes only files outside the paths you specify.
