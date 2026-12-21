@@ -1,14 +1,21 @@
 # Changelog
 
-Other repositories pin the workflows and actions here by full commit SHA. Each
-section is one promotion to `main`, and its pull request's merge commit is the
-SHA to pin. The Renovate preset is the exception: repositories read it from
+Each dated section links to a promotion to `main`. To adopt a workflow or action
+change, pin its promotion’s full merge commit SHA. Documentation updates
+alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
+
+## 2026-12-20 ([#122](https://github.com/CodesWhat/.github/pull/122))
+
+- **Documentation only.** The profile’s “Browse the tools” link opens the
+  [catalogue](https://codeswhat.com/#specimens) directly. The [pinning guide](README.md)
+  explains when to keep your current pin.
 
 ## 2026-12-20 ([#118](https://github.com/CodesWhat/.github/pull/118))
 
-- The [tree receipt guide](actions/tree-receipt/README.md) explains why a
-  failed verifier still fails the example’s final gate after a successful build.
+- **Documentation only.** The [tree receipt guide](actions/tree-receipt/README.md)
+  explains why a failed verifier still fails the example’s final gate after a
+  successful build.
 
 ## 2026-12-20 ([#115](https://github.com/CodesWhat/.github/pull/115))
 
