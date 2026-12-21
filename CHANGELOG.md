@@ -5,7 +5,7 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-20
 
 - **Documentation only.** The profile’s “Browse the tools” link opens the
   [catalogue](https://codeswhat.com/#specimens) directly. The [pinning guide](README.md)
