@@ -43,6 +43,15 @@ class CommunityHealthContractTest(unittest.TestCase):
                 self.assertIn(path, links)
                 self.assertTrue((ROOT / path).is_file())
 
+    def test_repository_guide_finds_the_promotion_for_the_selected_change(self):
+        readme = self.read_text("README.md")
+        guidance = " ".join(readme.split())
+        self.assertIn("entry that describes the change you need", guidance)
+        self.assertIn("merged promotions", guidance)
+        self.assertIn("Files changed", guidance)
+        self.assertIn("added your entry to `CHANGELOG.md`", guidance)
+        self.assertIn("full merge commit SHA", guidance)
+
     def test_repository_guide_opens_the_question_form(self):
         community = self.read_text("README.md").split("## Community", 1)[1]
         self.assertIn(
@@ -50,13 +59,15 @@ class CommunityHealthContractTest(unittest.TestCase):
             community.split("\n## ", 1)[0],
         )
 
-    def test_question_routing_is_visible_before_opening_the_form(self):
+    def test_question_chooser_describes_what_the_form_handles(self):
         form = self.read_text(".github/ISSUE_TEMPLATE/question.yml")
         description = re.search(r"^description: (.+)$", form, re.MULTILINE)
         self.assertIsNotNone(description)
-        self.assertIn("Discussions", description.group(1))
-        self.assertIn("ask here", description.group(1).lower())
-        self.assertNotRegex(description.group(1), r"(?i)\b(?:README|Community)\b")
+        chooser = description.group(1)
+        self.assertIn("shared workflows", chooser.lower())
+        self.assertIn("actions", chooser.lower())
+        self.assertIn("project help", chooser.lower())
+        self.assertNotRegex(chooser, r"(?i)\b(?:README|Community|Discussions)\b")
 
     def test_question_form_gives_a_direct_route_for_shared_workflow_questions(self):
         form = self.read_text(".github/ISSUE_TEMPLATE/question.yml").partition("body:")[2]

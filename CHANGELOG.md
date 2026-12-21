@@ -7,6 +7,13 @@ SHA to pin. The Renovate preset is the exception: repositories read it from
 
 ## 2026-12-20
 
+- The issue chooser lists shared workflows, actions and project help.
+  The question form explains when to use Discussions.
+- The [pinning guide](README.md) shows how to match a changelog entry to
+  its promotion when several pull requests merged on the same day.
+
+## 2026-12-20 ([#112](https://github.com/CodesWhat/.github/pull/112))
+
 - The question form now tells you where to ask about shared workflows and
   actions without sending you back to the README.
 - The organization profile links to the project catalogue under “Browse the tools”.
