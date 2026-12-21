@@ -85,11 +85,19 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertIn("question", required_fields)
         self.assertNotIn("attempted", required_fields)
 
-    def test_december_range_fix_links_to_its_promotion(self):
+    def test_same_day_changes_link_to_their_own_promotions(self):
         changelog = self.read_text("CHANGELOG.md")
         sections = re.split(r"^## ", changelog, flags=re.MULTILINE)
-        section = next(s for s in sections if s.startswith("2026-12-14 ([#102](https://github.com/CodesWhat/.github/pull/102))"))
-        self.assertIn("emoji ranges next to a class", section)
+        for date, number, change in (
+            ("2026-12-14", 102, "emoji ranges next to a class"),
+            ("2026-12-20", 115, "The issue chooser lists shared workflows"),
+            ("2026-12-20", 118, "failed verifier still fails"),
+        ):
+            with self.subTest(promotion=number):
+                heading = f"{date} ([#{number}](https://github.com/CodesWhat/.github/pull/{number}))"
+                matches = [s for s in sections if s.splitlines()[:1] == [heading]]
+                self.assertEqual(1, len(matches))
+                self.assertIn(change, matches[0])
 
     def test_codeowners_has_org_catch_all(self):
         codeowners = self.read_text(".github/CODEOWNERS")
