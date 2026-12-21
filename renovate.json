@@ -8,6 +8,13 @@
   "branchConcurrentLimit": 1,
   "packageRules": [
     {
+      "description": "Atheris 3.1.0 has no Python 3.15 wheel. Raise this limit with the wheel hashes in fuzz/requirements.txt.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["actions/python-versions"],
+      "matchFileNames": [".github/workflows/quality-fuzz.yml"],
+      "allowedVersions": "<3.15"
+    },
+    {
       "description": "fuzz/ pins the minimatch and brace-expansion versions the artifact selector is written to match. Change them by hand, together with the selector.",
       "matchManagers": ["npm"],
       "matchFileNames": ["fuzz/package.json", "fuzz/package-lock.json"],

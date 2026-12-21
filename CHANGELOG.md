@@ -5,7 +5,13 @@ section is one promotion to `main`, and its pull request's merge commit is the
 SHA to pin. The Renovate preset is the exception: repositories read it from
 `main`, so a preset change applies on their next Renovate run.
 
-## 2026-12-14
+## 2026-12-20
+
+- The [repository guide](README.md) links to the setup checklist and action
+  examples. The question form now directs open questions to Discussions
+  where available.
+
+## 2026-12-14 ([#102](https://github.com/CodesWhat/.github/pull/102))
 
 - `quality-report-aggregate.yml`: emoji ranges next to a class like
   `[:alpha:]` in a `result_artifact_pattern` match the way minimatch does.
