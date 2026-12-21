@@ -24,10 +24,8 @@ body:
   - type: textarea
     id: attempted
     attributes:
-      label: What have you tried?
-      description: Include the relevant documentation and commands you used.
-    validations:
-      required: true
+      label: What have you tried so far?
+      description: If you’ve already looked at docs or run commands, tell us what you found.
 
   - type: input
     id: version

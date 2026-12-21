@@ -23,8 +23,6 @@ def generate_svg(mode="dark"):
             'art_solid': '#3300ff',    # deep electric blue for solid blocks
             'art_mid': '#2211aa',      # muted blue for shade/edge chars
             'art_dim': '#100a3a',      # near-black blue for fill
-            'tagline': '#8b949e',      # muted gray
-            'tagline2': '#6e7681',     # dimmer gray
         }
     else:
         colors = {
@@ -32,15 +30,13 @@ def generate_svg(mode="dark"):
             'art_solid': '#c8ff00',    # lime hyper green for solid blocks
             'art_mid': '#5a7a00',      # muted green for shade/edge chars
             'art_dim': '#1a2600',      # dark green for fill
-            'tagline': '#8b949e',      # muted gray
-            'tagline2': '#6e7681',     # dimmer gray
         }
 
     c = colors
     width = 680
     font_size = 11
     art_line_height = 13
-    text_line_height = 24
+    blank_height = 12
     y_start = 16
 
     logo_art = [
@@ -106,8 +102,6 @@ def generate_svg(mode="dark"):
     for art in wordmark_art:
         lines.append(("wordmark", art))
     lines.append(("blank", ""))
-    lines.append(("tagline", "if you'd like to build better worlds together"))
-    lines.append(("tagline2", "...we mean software... reach out"))
 
     # Calculate height
     total_height = y_start
@@ -117,9 +111,7 @@ def generate_svg(mode="dark"):
         elif typ == "wordmark":
             total_height += wordmark_line_height
         elif typ == "blank":
-            total_height += text_line_height // 2
-        else:
-            total_height += text_line_height
+            total_height += blank_height
     height = total_height + 24
 
     svg = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -193,16 +185,8 @@ text {{
         elif typ == "wordmark":
             y += wordmark_line_height
 
-        elif typ == "tagline":
-            svg += f'<text x="{width // 2}" y="{y}" text-anchor="middle" fill="{c["tagline"]}" font-size="13px" font-family="-apple-system, BlinkMacSystemFont, \'Segoe UI\', Helvetica, Arial, sans-serif">{escape_xml(content)}</text>\n'
-            y += text_line_height
-
-        elif typ == "tagline2":
-            svg += f'<text x="{width // 2}" y="{y}" text-anchor="middle" fill="{c["tagline2"]}" font-size="12px" font-family="-apple-system, BlinkMacSystemFont, \'Segoe UI\', Helvetica, Arial, sans-serif">{escape_xml(content)}</text>\n'
-            y += text_line_height
-
         elif typ == "blank":
-            y += text_line_height // 2
+            y += blank_height
 
     svg += '</svg>'
     return svg

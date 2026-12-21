@@ -5,6 +5,12 @@ section is one promotion to `main`, and its pull request's merge commit is the
 SHA to pin. The Renovate preset is the exception: repositories read it from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- The organization profile now has a direct email link below the artwork.
+- You can ask a question before installing a tool or trying any commands.
+  The question form makes prior steps optional.
+
 ## 2026-12-20
 
 - The [repository guide](README.md) links to the setup checklist and action
