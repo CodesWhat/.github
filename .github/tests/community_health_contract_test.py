@@ -43,14 +43,28 @@ class CommunityHealthContractTest(unittest.TestCase):
                 self.assertIn(path, links)
                 self.assertTrue((ROOT / path).is_file())
 
+    def test_repository_guide_opens_the_question_form(self):
+        community = self.read_text("README.md").split("## Community", 1)[1]
+        self.assertIn(
+            "](https://github.com/CodesWhat/.github/issues/new?template=question.yml)",
+            community.split("\n## ", 1)[0],
+        )
+
     def test_question_routing_is_visible_before_opening_the_form(self):
         form = self.read_text(".github/ISSUE_TEMPLATE/question.yml")
         description = re.search(r"^description: (.+)$", form, re.MULTILINE)
         self.assertIsNotNone(description)
         self.assertIn("Discussions", description.group(1))
-        self.assertIn("Community", description.group(1))
-        self.assertIn("ask here", description.group(1))
-        self.assertIn("If the project README has a Community section", form)
+        self.assertIn("ask here", description.group(1).lower())
+        self.assertNotRegex(description.group(1), r"(?i)\b(?:README|Community)\b")
+
+    def test_question_form_gives_a_direct_route_for_shared_workflow_questions(self):
+        form = self.read_text(".github/ISSUE_TEMPLATE/question.yml").partition("body:")[2]
+        self.assertIn("Discussions", form)
+        self.assertIn("ask here", form.lower())
+        self.assertIn("CodesWhat/.github", form)
+        self.assertIn("shared workflows and actions", " ".join(form.split()))
+        self.assertNotRegex(form, r"(?i)\b(?:README|Community)\b")
         self.assertIn("security@codeswhat.com", form)
 
     def test_question_form_allows_questions_without_previous_attempts(self):
@@ -314,6 +328,10 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertRegex(
             profile, r"(?<!!)\[[^\]\n]+\]\(mailto:hello@codeswhat\.com\)"
         )
+
+    def test_profile_labels_the_link_to_the_tool_catalogue(self):
+        profile = self.read_text("profile/README.md")
+        self.assertIn("[Browse the tools](https://codeswhat.com)", profile)
 
     def test_profile_banner_does_not_link_back_to_the_organization(self):
         profile = self.read_text("profile/README.md")
