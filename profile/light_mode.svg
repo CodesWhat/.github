@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="657" viewBox="0 0 680 657">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="609" viewBox="0 0 680 609">
 <style>
 @font-face {
     src: local('Consolas'), local('Monaco'), local('Menlo');
@@ -12,7 +12,7 @@ text {
     dominant-baseline: text-before-edge;
 }
 </style>
-<rect width="680" height="657" fill="#0d1117" rx="10"/>
+<rect width="680" height="609" fill="#0d1117" rx="10"/>
 <text x="287.2" y="16" fill="#5a7a00" font-size="11px">▒</text>
 <text x="293.8" y="16" fill="#c8ff00" font-size="11px">▌██████████████████▌▄</text>
 <text x="254.2" y="29" fill="#5a7a00" font-size="11px">▒</text>
@@ -465,6 +465,4 @@ text {
 <text x="534.7" y="547" fill="#1a2600" font-size="11px">░</text>
 <text x="85.9" y="560" fill="#1a2600" font-size="11px">░</text>
 <text x="211.3" y="560" fill="#1a2600" font-size="11px">░</text>
-<text x="340" y="585" text-anchor="middle" fill="#8b949e" font-size="13px" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">if you'd like to build better worlds together</text>
-<text x="340" y="609" text-anchor="middle" fill="#6e7681" font-size="12px" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">...we mean software... reach out</text>
 </svg>
