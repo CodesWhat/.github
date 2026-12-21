@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import unittest
 import unittest.mock
@@ -800,6 +801,38 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("needs.verify.outputs.reuse != 'true'", readme)
         self.assertIn("fetch-depth: 2", readme)
         self.assertNotIn("tested-tree", readme.replace("`tested-tree` input", ""))
+
+    def test_readme_gate_example_checks_the_verifier_and_build_results(self):
+        readme = (BASE / "README.md").read_text(encoding="utf-8")
+        gate = re.search(r"^  gate:\n.*?^        run: \|\n((?: {10}[^\n]*\n)+)",
+                         readme, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(gate, "missing shell in the README gate example")
+        script = textwrap.dedent(gate.group(1))
+        for verify, reuse, build, expected in (
+            ("failure", "", "success", 1),
+            ("success", "false", "success", 0),
+            ("success", "true", "skipped", 0),
+            ("success", "false", "skipped", 1),
+            ("success", "false", "failure", 1),
+        ):
+            with self.subTest(verify=verify, reuse=reuse, build=build):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script],
+                    env={
+                        "RESULTS": f"{verify} {build}",
+                        "VERIFY_RESULT": verify,
+                        "REUSE": reuse,
+                        "BUILD_RESULT": build,
+                    },
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(expected, result.returncode, result.stdout + result.stderr)
+
+    def test_readme_explains_the_gate_result_after_verifier_failure(self):
+        readme = (BASE / "README.md").read_text(encoding="utf-8")
+        self.assertIn("the final gate still fails", " ".join(readme.split()))
 
     def test_action_shape(self):
         action = (BASE / "verify" / "action.yml").read_text(encoding="utf-8")

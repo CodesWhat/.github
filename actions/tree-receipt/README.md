@@ -3,7 +3,11 @@
 Run expensive verification once per tree. In a dev-branch repo the same tree
 can run full CI three or four times (feature PR, push to dev, promotion PR,
 push to main). These two composite actions let later events reuse the first
-run's result and fall back to a full run on any doubt.
+run's result when a trusted push verified the same tree.
+
+In the example below, if `verify` succeeds with `reuse=false`, the full build
+runs and can pass the gate. If `verify` itself fails, the full build runs
+but the final gate still fails even if the build succeeds.
 
 - `verify` runs first. It outputs `reuse=true` only when a trusted earlier
   push run verified exactly this tree.
@@ -88,9 +92,9 @@ expensive jobs actually ran and passed, so reused evidence is never
 re-recorded and its age is never refreshed.
 
 A plain `if: needs.verify.outputs.reuse != 'true'` carries an implicit
-`success()`. If `verify` fails, the expensive job would be skipped and the
-gate would see only skipped jobs, so the job-level `if` above must run the
-expensive job whenever `verify` did not succeed.
+`success()`. It would skip the build after a verifier failure. The example
+uses `!cancelled()` so the build can run after that failure unless the
+workflow was cancelled.
 
 Pin both actions to a full commit SHA. Both need a checkout. For `push` runs
 `verify` also looks at the pushed commit's parents, so check out with
