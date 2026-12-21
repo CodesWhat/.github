@@ -47,8 +47,6 @@ class CommunityHealthContractTest(unittest.TestCase):
         readme = self.read_text("README.md")
         guidance = " ".join(readme.split())
         self.assertIn("entry that describes the change you need", guidance)
-        self.assertIn("first time", guidance)
-        self.assertIn("latest promotion to `main`", guidance)
         self.assertIn("workflow or action itself", guidance)
         self.assertIn("script it loads from the pinned revision", guidance)
         self.assertIn("update your own copy", guidance)
@@ -57,6 +55,17 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertIn("Files changed", guidance)
         self.assertIn("added your entry to `CHANGELOG.md`", guidance)
         self.assertIn("full merge commit SHA", guidance)
+
+    def test_repository_guide_checks_the_first_install_path_at_the_pin(self):
+        readme = self.read_text("README.md")
+        paragraphs = (" ".join(p.split()) for p in readme.split("\n\n"))
+        first_install = next((p for p in paragraphs if "first time" in p), "")
+        self.assertRegex(
+            first_install,
+            r"latest promotion to `main`.*merge commit.*Browse files"
+            r".*exact path from your `uses` line in that commit"
+            r".*that commit’s full SHA after `@`",
+        )
 
     def test_repository_guide_opens_the_question_form(self):
         community = self.read_text("README.md").split("## Community", 1)[1]

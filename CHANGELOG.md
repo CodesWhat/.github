@@ -5,6 +5,11 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- **Documentation only.** The [pinning guide](README.md) shows how to check
+  the workflow or action path at the exact commit you plan to pin.
+
 ## 2026-12-20 ([#122](https://github.com/CodesWhat/.github/pull/122))
 
 - **Documentation only.** The profile’s “Browse the tools” link opens the
