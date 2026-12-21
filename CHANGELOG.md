@@ -5,6 +5,13 @@ section is one promotion to `main`, and its pull request's merge commit is the
 SHA to pin. The Renovate preset is the exception: repositories read it from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- The issue chooser lists shared workflows, actions and project help.
+  The question form explains when to use Discussions.
+- The [pinning guide](README.md) shows how to match a changelog entry to
+  its promotion when several pull requests merged on the same day.
+
 ## 2026-12-20
 
 - The question form now tells you where to ask about shared workflows and

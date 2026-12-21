@@ -1,5 +1,5 @@
 name: Question or help
-description: Use Discussions if available. Otherwise, ask here.
+description: Ask about shared workflows and actions or get project help.
 labels: ["question"]
 body:
   - type: markdown
