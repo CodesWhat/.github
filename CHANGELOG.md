@@ -5,7 +5,12 @@ section is one promotion to `main`, and its pull request's merge commit is the
 SHA to pin. The Renovate preset is the exception: repositories read it from
 `main`, so a preset change applies on their next Renovate run.
 
-## 2026-12-20
+## 2026-12-20 ([#118](https://github.com/CodesWhat/.github/pull/118))
+
+- The [tree receipt guide](actions/tree-receipt/README.md) explains why a
+  failed verifier still fails the example’s final gate after a successful build.
+
+## 2026-12-20 ([#115](https://github.com/CodesWhat/.github/pull/115))
 
 - The issue chooser lists shared workflows, actions and project help.
   The question form explains when to use Discussions.
