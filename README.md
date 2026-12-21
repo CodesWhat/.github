@@ -21,5 +21,4 @@ on the same day.
 
 ## Community
 
-For setup questions about these shared workflows and actions,
-[open a question](https://github.com/CodesWhat/.github/issues/new?template=question.yml).
+[Ask a question about shared workflows and actions](https://github.com/CodesWhat/.github/issues/new?template=question.yml).

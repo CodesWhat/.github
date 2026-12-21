@@ -3,8 +3,8 @@
   <img alt="CodesWhat? GitHub Profile" src="https://raw.githubusercontent.com/CodesWhat/.github/main/profile/light_mode.svg">
 </picture>
 
-[CodesWhat](https://codeswhat.com): small, sharp tools from one developer
-and a lot of agents.
+CodesWhat: small, sharp tools from one developer and a lot of agents.
+[Browse the tools](https://codeswhat.com).
 
 If you’d like to build better worlds together (we mean software),
 email [hello@codeswhat.com](mailto:hello@codeswhat.com).
