@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Do not include secrets or private data, and redact logs and configuration. Email security@codeswhat.com instead of filing a public issue for a suspected vulnerability.
+        Thanks for reporting a bug. Do not include secrets or private data, and redact logs and configuration. Don't file a public issue for a suspected vulnerability. Use Report a vulnerability on the repository's Security tab, or email security@codeswhat.com if it isn't there.
 
   - type: input
     id: version
     attributes:
       label: Version or commit
-      description: Provide the release version, image digest, or commit SHA.
+      description: Provide the release version, image digest, or commit SHA. For a website, give the page URL.
       placeholder: "e.g. 1.2.3 or abc1234"
     validations:
       required: true
@@ -48,7 +48,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Include relevant OS, architecture, runtime, and install method.
+      description: Include relevant OS, architecture, runtime, and install method. For a website, include the browser.
       placeholder: |
         - OS and architecture:
         - Runtime or toolchain:

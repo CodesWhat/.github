@@ -43,7 +43,10 @@ def main():
         yaml_paths = [str(path) for path in paths if path.suffix in (".yml", ".yaml")]
         if yaml_paths:
             subprocess.run(
-                ["ruby", "-e", 'require "yaml"; ARGV.each { |path| YAML.parse_file(path) }',
+                ["ruby", "-e",
+                 # parse_stream reads every document; parse_file stops at the first.
+                 'require "yaml"; ARGV.each { |path| YAML.parse_stream('
+                 'File.read(path, mode: "r:bom|utf-8"), filename: path) }',
                  "--", *yaml_paths], check=True,
             )
     else:
