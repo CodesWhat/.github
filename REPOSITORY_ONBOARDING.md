@@ -192,8 +192,10 @@ script, is accepted when it covers the same checks.
 
 - [ ] Enforce the repository's commit convention at `commit-msg`. Without an
   existing convention, use plain Conventional Commits:
-  `<type>(<optional scope>): <description>`. Allowed types are `feat`, `fix`,
-  `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`.
+  `<type>(<optional scope>): <description>`. For example, use
+  `fix(parser): handle empty input`, or `fix: handle empty input` without a
+  scope. Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
+  `test`, `build`, `ci`, `chore`, and `revert`.
   Do not weaken or bypass an existing commit-message hook.
 - [ ] Make the pre-push check sequential and fail-fast. Start with a clean-tree
   check, then run the same formatter/linter, tests, build, and workflow-security
