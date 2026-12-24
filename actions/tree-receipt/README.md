@@ -47,6 +47,8 @@ jobs:
       (needs.verify.result != 'success' ||
       needs.verify.outputs.reuse != 'true') }}
     runs-on: macos-26
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@<full sha>
         with:
@@ -128,7 +130,9 @@ outputs `false`.
 `reuse` (exactly `true` or `false`) and `evidence-run` (the run URL, or empty).
 
 Supported callers are `pull_request` and `push`; other events (`schedule`,
-`workflow_dispatch`, `merge_group`, `workflow_call`) always output `false`.
+`workflow_dispatch`, `merge_group`) always output `false`. A reusable workflow
+sees its caller's event, so one called from `push` or `pull_request` is judged
+by the caller's event and the caller's workflow file, and can return `true`.
 Candidates are narrow. For `pull_request` that is the PR head SHA, compared
 against the caller's checkout tree. For `push` it is the pushed commit's parents
 (so a merge commit finds the dev head) plus the head SHAs of PRs associated
