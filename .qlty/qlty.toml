@@ -37,3 +37,9 @@ name = "zizmor"
 match.rules = ["markdownlint:MD033", "markdownlint:MD041"]
 match.file_patterns = ["profile/README.md"]
 set.ignored = true
+
+# CLAUDE.md is a one-line import of AGENTS.md, so it has no heading.
+[[triage]]
+match.rules = ["markdownlint:MD041"]
+match.file_patterns = ["CLAUDE.md"]
+set.ignored = true

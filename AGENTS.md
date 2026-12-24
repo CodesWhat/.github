@@ -104,7 +104,7 @@ contract tests that pin the shapes other repositories depend on.
   This repo's wrapper targets `dev/repository-standards` and limits ordinary
   PRs/branches to one at a time and one new PR per hour. The shared preset is
   unchanged; urgent vulnerability updates keep their separate handling.
-- Commits are plain Conventional Commits, `<type>(scope): <description>`,
+- Commits are plain Conventional Commits, `<type>(<optional scope>): <description>`,
   no emoji, no AI attribution trailers.
 - Never weaken branch protection or rulesets to land a change.
 
