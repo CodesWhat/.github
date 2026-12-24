@@ -305,6 +305,15 @@ class MainIsReleasedContractTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("none of which is a release version tag", result.stderr)
 
+    def test_onboarding_checks_tags_the_way_the_workflow_does(self):
+        guide = (ROOT / "REPOSITORY_ONBOARDING.md").read_text(encoding="utf-8")
+
+        self.assertIn("git tag --points-at HEAD", self.read_workflow())
+        self.assertIn(
+            "git fetch --tags origin\ngit tag --points-at origin/main\n", guide
+        )
+        self.assertNotIn("git describe --exact-match", guide)
+
     def read_workflow(self):
         self.assertTrue(WORKFLOW.is_file(), f"missing workflow: {WORKFLOW}")
         return WORKFLOW.read_text()

@@ -227,13 +227,16 @@ For a released-`main` repository, one invariant covers it, and it is
 mechanical rather than a judgement call:
 
 ```sh
-git describe --exact-match origin/main
+git fetch --tags origin
+git tag --points-at origin/main
 ```
 
-Every commit on `main` is a tagged release, so an untagged `main` head is
-itself the alarm. Check the tag rather than auditing what a promotion diff
-contains. Call this repository's `main-is-released.yml` on a schedule to
-enforce it; see section 4.
+At least one listed tag has to be a stable version such as `v1.2.3` (the
+leading `v` is optional). Prereleases such as `v1.2.3-rc.1` and names such as
+`latest` don't count. Every commit on `main` is a tagged release, so a `main`
+head without one is itself the alarm. Check the tag rather than auditing what a
+promotion diff contains. Call this repository's `main-is-released.yml` on a
+schedule to enforce it; see section 4.
 
 `main` advances only through a promotion pull request from `dev/*` or
 `maintenance/*` that is tagged on merge. There is no documentation, README, or

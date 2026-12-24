@@ -56,7 +56,7 @@
       "groupSlug": "non-major-{{manager}}"
     },
     {
-      "description": "Move Vite, its official plugins, and Vitest as one unit. They peer-lock on each other, so a major that arrives alone has no resolvable outcome: @vitejs/plugin-react 6 peer-requires vite ^8, and a solo PR for it can never satisfy that against a pinned vite 6, no matter how often it rebases. This matches every update type, not just minor and patch, because the majors are exactly the ones that have to travel together.",
+      "description": "Move Vite, its official plugins, and Vitest as one unit. They peer-lock on each other, so a major that arrives alone has no resolvable outcome: @vitejs/plugin-react 6 peer-requires vite ^8, and a solo PR for it can never satisfy that against a pinned vite 6, no matter how often it rebases. This matches every update type, not just minor and patch, because the majors are exactly the ones that have to travel together. separateMajorMinor is false because it beats groupName, so the majors would otherwise get their own major-vite-ecosystem PR.",
       "matchPackageNames": [
         "vite",
         "@vitejs/**",
@@ -64,7 +64,8 @@
         "@vitest/**"
       ],
       "groupName": "vite ecosystem",
-      "groupSlug": "vite-ecosystem"
+      "groupSlug": "vite-ecosystem",
+      "separateMajorMinor": false
     },
     {
       "description": "Disable npm lock maintenance for Portwing because native packages are platform-specific",

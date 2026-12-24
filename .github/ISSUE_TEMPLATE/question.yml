@@ -11,8 +11,9 @@ body:
         If there’s no Discussions tab, ask here.
 
         Use the bug report form for reproducible problems and the feature
-        request form for specific changes. Email security@codeswhat.com
-        privately about suspected vulnerabilities.
+        request form for specific changes. For a suspected vulnerability, use
+        Report a vulnerability on the repository's Security tab. If it isn't
+        there, email security@codeswhat.com.
 
   - type: textarea
     id: question

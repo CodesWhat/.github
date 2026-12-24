@@ -18,12 +18,12 @@ latest commit on its documented maintained branch.
 
 Do not open a public GitHub issue for a suspected security vulnerability.
 
-Open this repository's **Security** tab and select **Report a vulnerability**
-to use GitHub private vulnerability reporting when it is enabled. Otherwise,
-email **<security@codeswhat.com>**. Include the affected version or commit,
-minimal reproduction steps, observed and expected behavior, and your assessment
-of the impact. Redact credentials, private data, and identifying environment
-details.
+Open the affected repository's **Security** tab and select **Report a
+vulnerability** to use GitHub private vulnerability reporting when it is
+enabled. Otherwise, email **<security@codeswhat.com>**. Include the affected
+version or commit, minimal reproduction steps, observed and expected behavior,
+and your assessment of the impact. Redact credentials, private data, and
+identifying environment details.
 
 You can expect:
 

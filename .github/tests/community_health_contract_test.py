@@ -191,8 +191,66 @@ class CommunityHealthContractTest(unittest.TestCase):
         config = self.read_text(".github/ISSUE_TEMPLATE/config.yml")
 
         self.assertIn("blank_issues_enabled: false", config)
-        self.assertIn("url: mailto:security@codeswhat.com", config)
-        self.assertIn("privately", config.lower())
+        urls = re.findall(r"^    url: (\S+)$", config, re.MULTILINE)
+        self.assertIn(
+            "https://github.com/CodesWhat/.github/blob/main/SECURITY.md"
+            "#reporting-a-vulnerability",
+            urls,
+        )
+        for url in urls:
+            # GitHub drops contact links with any other scheme, such as mailto.
+            self.assertTrue(url.startswith("https://"), url)
+        self.assertIn("Security tab", config)
+        self.assertIn("security@codeswhat.com", config)
+        self.assertIn("## Reporting a vulnerability", self.read_text("SECURITY.md"))
+
+    def test_security_policy_points_at_the_affected_repository(self):
+        policy = " ".join(self.read_text("SECURITY.md").split())
+
+        self.assertIn("Open the affected repository's **Security** tab", policy)
+        self.assertNotIn("this repository's **Security**", policy)
+
+    def test_issue_forms_put_private_reporting_before_email(self):
+        for name in ("bug_report", "question"):
+            with self.subTest(form=name):
+                form = self.read_text(f".github/ISSUE_TEMPLATE/{name}.yml")
+                intro = " ".join(form.split("\n  - type:")[1].split())
+                for expected in (
+                    "Security tab", "Report a vulnerability", "security@codeswhat.com",
+                ):
+                    self.assertIn(expected, intro)
+                self.assertLess(
+                    intro.index("Security tab"), intro.index("security@codeswhat.com")
+                )
+
+    def test_bug_form_can_be_answered_for_a_website(self):
+        form = self.read_text(".github/ISSUE_TEMPLATE/bug_report.yml")
+        fields = {}
+        for field in form.split("\n  - type:"):
+            field_id = re.search(r"^    id: (\S+)$", field, re.MULTILINE)
+            description = re.search(r"^      description: (.+)$", field, re.MULTILINE)
+            if field_id and description:
+                fields[field_id.group(1)] = description.group(1)
+
+        self.assertIn("website", fields["version"])
+        self.assertIn("page URL", fields["version"])
+        self.assertIn("website", fields["environment"])
+        self.assertIn("browser", fields["environment"])
+        self.assertTrue({"version", "environment"} <= self.required_form_ids(form))
+
+    def test_ci_and_local_validation_lint_tracked_shell_scripts(self):
+        command = "git ls-files -z '*.sh' | xargs -0 shellcheck"
+        local = self.read_text("scripts/validate.sh")
+        workflow = self.read_text(".github/workflows/standards-validation.yml")
+
+        for text in (local, workflow):
+            self.assertEqual(
+                1, [line.strip() for line in text.splitlines()].count(command)
+            )
+        self.assertRegex(
+            workflow,
+            r"run: \|\n +set -euo pipefail\n +" + re.escape(command) + r"\n",
+        )
 
     def test_pull_request_template_requires_verification_and_safe_content(self):
         template = self.read_text(".github/PULL_REQUEST_TEMPLATE.md")

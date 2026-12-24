@@ -42,6 +42,20 @@ class RenovateConfigContractTest(unittest.TestCase):
         self.assertEqual(["lockFileMaintenance"], matches[0].get("matchUpdateTypes"))
         self.assertIs(matches[0].get("enabled"), False)
 
+    def test_vite_majors_stay_in_the_ecosystem_group(self):
+        """separateMajorMinor beats groupName, so left at its default the
+        majors leave for their own major-vite-ecosystem PR. Renovate rejects
+        it next to matchUpdateTypes."""
+        rules = [
+            rule
+            for rule in self.read_config().get("packageRules", [])
+            if rule.get("groupSlug") == "vite-ecosystem"
+        ]
+
+        self.assertEqual(1, len(rules))
+        self.assertIs(rules[0].get("separateMajorMinor"), False)
+        self.assertNotIn("matchUpdateTypes", rules[0])
+
     def test_release_age_survives_best_practices_npm_rule(self):
         """config:best-practices extends security:minimumReleaseAgeNpm, which
         sets npm to 3 days in a packageRule. A packageRule beats the top-level
