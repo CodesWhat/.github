@@ -341,11 +341,14 @@ class VerifyTests(unittest.TestCase):
                 self.assertReuse("false", run_verify(routes)[0])
 
     def test_other_events_never_reuse(self):
-        for event in ("schedule", "workflow_dispatch", "merge_group", "workflow_call", ""):
+        for event in ("schedule", "workflow_dispatch", "merge_group", ""):
             with self.subTest(event=event):
                 out, _, api = run_verify(good_routes(), event=event)
                 self.assertReuse("false", out)
                 self.assertEqual([], api.calls)
+        readme = " ".join((BASE / "README.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("`workflow_call`", readme)
+        self.assertIn("judged by the caller's event and the caller's workflow file", readme)
 
     def test_no_git_repo(self):
         def git(args):
@@ -801,6 +804,19 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("needs.verify.outputs.reuse != 'true'", readme)
         self.assertIn("fetch-depth: 2", readme)
         self.assertNotIn("tested-tree", readme.replace("`tested-tree` input", ""))
+
+    def test_readme_jobs_that_check_out_can_read_a_private_repository(self):
+        readme = (BASE / "README.md").read_text(encoding="utf-8")
+        example = re.search(r"^```yaml\n(permissions: \{\}\n.*?)^```$",
+                            readme, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(example, "missing the workflow example")
+        jobs = re.findall(r"^  ([\w-]+):\n((?:    [^\n]*\n|\n)+)",
+                          example.group(1), re.MULTILINE)
+        self.assertEqual(["verify", "build-and-test", "gate"], [name for name, _ in jobs])
+        for name, body in jobs:
+            with self.subTest(job=name):
+                self.assertIn("actions/checkout@", body)
+                self.assertRegex(body, r"(?m)^    permissions:\n(?:      .*\n)*      contents: read$")
 
     def test_readme_gate_example_checks_the_verifier_and_build_results(self):
         readme = (BASE / "README.md").read_text(encoding="utf-8")

@@ -434,6 +434,26 @@ class ReusableCIContractTest(unittest.TestCase):
             result.stdout,
         )
 
+    def test_release_gate_needs_only_one_successful_push_run(self):
+        exact_run = {
+            "head_sha": TARGET_SHA,
+            "event": "push",
+            "head_branch": "main",
+        }
+        success = {**exact_run, "status": "completed", "conclusion": "success"}
+        others = (
+            {**exact_run, "status": "completed", "conclusion": "failure"},
+            {**exact_run, "status": "in_progress", "conclusion": None},
+        )
+        for other in others:
+            with self.subTest(status=other["status"]):
+                result = self.run_release_gate({"ci-verify.yml": [success, other]})
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+        workflow = (ROOT / ".github/workflows/release-gate.yml").read_text()
+        description = workflow.split("      target-sha:\n", 1)[1].split("required:", 1)[0]
+        self.assertIn("at least one", " ".join(description.split()))
+
     def test_release_gate_fails_closed_when_any_workflow_lacks_exact_success(self):
         result = self.run_release_gate(
             {

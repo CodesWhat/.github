@@ -239,9 +239,20 @@ class StarchartRefreshContractTest(unittest.TestCase):
         described somewhere below it."""
         workflow = self.read_workflow()
 
-        snippet = workflow.split("#   - name: Dispatch starchart refresh", 1)[1]
-        snippet = snippet.split("gh workflow run", 1)[0]
-        self.assertIn("actions: write", snippet)
+        lines = workflow.split("\n")
+        self.assertIn("#   dispatch-starchart:", lines)
+        snippet = []
+        for line in lines[lines.index("#   dispatch-starchart:"):]:
+            if not line.startswith("#   "):
+                break
+            snippet.append(line[4:])
+        job = "\n".join(snippet)
+
+        self.assertRegex(job, r"(?m)^  permissions:\n(?:    .*\n)*?    actions: write\b")
+        self.assertIn("\n  steps:\n    - name: Dispatch starchart refresh\n", job)
+        self.assertIn("gh workflow run", job)
+        steps = job.split("\n  steps:\n", 1)[1]
+        self.assertNotIn("permissions:", steps)
 
         # And the reason, so nobody trims it back out as redundant.
         self.assertIn("does not imply", workflow)
@@ -292,6 +303,8 @@ class StarchartRefreshContractTest(unittest.TestCase):
         )
         self.assertIn("assert BOTH that the tag trigger is present", prose)
         self.assertIn("`release:` is absent", prose)
+        self.assertIn("`github.ref_name` is the tag", prose)
+        self.assertIn("pass the integration branch name explicitly as `branch`", prose)
 
     def test_the_embedded_renderer_names_its_source(self):
         """The same renderer exists here and in ops. Hand-copying is how they

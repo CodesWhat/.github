@@ -34,12 +34,17 @@ name: Star Chart Refresh
 #
 # The release-cut workflow dispatches this one instead:
 #
-#   - name: Dispatch starchart refresh
+#   dispatch-starchart:
+#     runs-on: ubuntu-26.04
 #     permissions:
 #       actions: write        # REQUIRED. contents: write does not imply it.
-#     env:
-#       GH_TOKEN: ${{ github.token }}
-#     run: gh workflow run starchart.yml --ref "$BRANCH"
+#     steps:
+#       - name: Dispatch starchart refresh
+#         env:
+#           GH_TOKEN: ${{ github.token }}
+#           GH_REPO: ${{ github.repository }}
+#           BRANCH: dev/vX.Y    # your integration branch
+#         run: gh workflow run starchart.yml --ref "$BRANCH"
 #
 # That works with no new credential because `workflow_dispatch` and
 # `repository_dispatch` are the two dispatch events that always create a run
@@ -77,7 +82,9 @@ name: Star Chart Refresh
 # scope anywhere, because the cut already pushes the tag with a PAT so that
 # downstream workflows fire. portwing moved to it in #190. If you take that
 # route, assert BOTH that the tag trigger is present and that `release:` is
-# absent — they look interchangeable and only one of them runs.
+# absent — they look interchangeable and only one of them runs. On that route
+# `github.ref_name` is the tag, so pass the integration branch name explicitly
+# as `branch`.
 #
 # Prefer dispatching BEFORE the tag is cut where the flow allows it, so the
 # released README ships the chart it claims to. Dispatching after publish is
