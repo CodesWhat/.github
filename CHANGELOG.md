@@ -5,7 +5,7 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-24 ([#136](https://github.com/CodesWhat/.github/pull/136))
 
 - [quality-report](quality-report/v1) target results with a native numerator
   larger than the denominator are now rejected by name. Before, one could pass,
