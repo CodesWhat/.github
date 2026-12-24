@@ -55,7 +55,7 @@ on:
         description: Aggregate outcome
         value: ${{ jobs.aggregate.outputs.outcome }}
       canonical_score_pct:
-        description: Canonical mutation score, empty for fuzz or partial reports
+        description: Canonical mutation score, empty for fuzz or incomplete reports, missing metrics, or no scored mutants
         value: ${{ jobs.aggregate.outputs.canonical_score_pct }}
 
 permissions: {}

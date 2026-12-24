@@ -5,6 +5,27 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- [quality-report](quality-report/v1) target results with a native numerator
+  larger than the denominator are now rejected by name. Before, one could pass,
+  or stop the whole report from being written.
+- A quality report with both failed and flaked targets now has the outcome
+  `failed`. It used to say `flaked`.
+- The quality-report schema now rejects line breaks in text fields, which the
+  validator already did.
+- Quality report summaries show target names, diagnostics and errors as code, so
+  GitHub no longer drops text like `<nil>`. They also say when a run had no
+  scored mutants.
+- The [reporting guide](decisions/quality-reporting.md) covers what the calling
+  job needs, and why a badge has to check `outcome` too.
+- The issue chooser links to the [security policy](SECURITY.md). GitHub was
+  dropping the old email link. The bug and question forms point to private
+  reporting first, and the bug form works for websites.
+- The [onboarding checklist](REPOSITORY_ONBOARDING.md) checks release tags on
+  the remote. The old command missed lightweight tags and accepted any annotated
+  tag.
+
 ## 2026-12-24 ([#133](https://github.com/CodesWhat/.github/pull/133))
 
 - The [tree-receipt example](actions/tree-receipt/README.md) gives its build

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -1305,6 +1306,275 @@ class QualityReportContractTest(unittest.TestCase):
         self.assertFalse(report["completeness"]["complete"])
         self.assertTrue(any("expected_targets" in item for item in report["errors"]))
         summary.encode("utf-8")
+
+    def string_schema_nodes(self, value, path):
+        if isinstance(value, dict):
+            kind = value.get("type")
+            if kind == "string" or (isinstance(kind, list) and "string" in kind):
+                yield path, value
+            for key, item in value.items():
+                yield from self.string_schema_nodes(item, path + (key,))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from self.string_schema_nodes(item, path + (str(index),))
+
+    def schema_accepts(self, node, value):
+        if not node.get("minLength", 0) <= len(value) <= node.get("maxLength", len(value)):
+            return False
+        if "pattern" in node and re.search(node["pattern"], value) is None:
+            return False
+        return "not" not in node or re.search(node["not"]["pattern"], value) is None
+
+    def test_schema_and_validator_agree_that_free_text_is_one_line(self):
+        schema = json.loads(SCHEMA.read_text())
+        nodes = {}
+        for path, node in self.string_schema_nodes(schema["$defs"], ()):
+            nodes["/".join(part for part in path if part != "properties")] = node
+
+        _result, mutation, _summary = self.aggregate(
+            "native-score",
+            track="mutation",
+            tool="stryker",
+            expected=["apps-api-ops-1", "apps-api-ops-2"],
+        )
+        crash = json.loads(self.target_text("crash", "quality-result-stats"))
+
+        def in_report(*keys):
+            def build(value):
+                document = json.loads(json.dumps(mutation))
+                parent = document
+                for key in keys[:-1]:
+                    parent = parent[key]
+                parent[keys[-1]] = value
+                return document
+
+            return build
+
+        def in_target(*keys):
+            def build(value):
+                document = json.loads(json.dumps(crash))
+                parent = document["target"]
+                for key in keys[:-1]:
+                    parent = parent[key]
+                parent[keys[-1]] = value
+                return document
+
+            return build
+
+        def in_reproduction(field):
+            def build(value):
+                document = json.loads(json.dumps(crash))
+                document["target"]["reproduction"] = {field: value}
+                return document
+
+            return build
+
+        def in_target_definition(value):
+            return self.mutation_target("a", tool_score_definition=value)
+
+        fields = {
+            "reproduction/seed": in_reproduction("seed"),
+            "reproduction/path": in_reproduction("path"),
+            "reproduction/corpus": in_reproduction("corpus"),
+            "mutationTargetMetrics/tool_score_definition": in_target_definition,
+            "target/name": in_target("name"),
+            "target/diagnostic": in_target("diagnostic"),
+            "mutationReportMetrics/tool_score_definition": in_report(
+                "metrics", "tool_score_definition"
+            ),
+            "run/id": in_report("run", "id"),
+            "run/event": in_report("run", "event"),
+            "report/repository": in_report("repository"),
+            "report/ref": in_report("ref"),
+            "report/report_name": in_report("report_name"),
+        }
+
+        unconstrained = {
+            name
+            for name, node in nodes.items()
+            if name not in fields and not {"pattern", "enum", "const", "format"} & set(node)
+        }
+        # errors can quote untrusted field names, so Python takes any text there
+        self.assertEqual({"report/errors/items"}, unconstrained)
+        ordinary = mutation["metrics"]["tool_score_definition"]
+        for name, build in fields.items():
+            node = nodes[name]
+            with self.subTest(field=name, value=ordinary):
+                self.assertTrue(self.schema_accepts(node, ordinary))
+                QUALITY_REPORT["validate_document"](build(ordinary))
+            for value in ("x\n", "\nx", "a\nb", "x\r", "a\rb"):
+                with self.subTest(field=name, value=value):
+                    self.assertFalse(self.schema_accepts(node, value))
+                    with self.assertRaisesRegex(
+                        QUALITY_REPORT["ContractError"],
+                        name.rsplit("/", 1)[1] + ": expected non-empty single-line",
+                    ):
+                        QUALITY_REPORT["validate_document"](build(value))
+            # "pattern": "^...$" lets a final LF through Python's regex engine
+            with self.subTest(field=name, form="not"):
+                self.assertEqual({"pattern": "[\\r\\n]"}, node.get("not"))
+                self.assertNotIn("pattern", node)
+
+    def test_schema_rejects_a_trailing_newline_in_formatted_fields(self):
+        definitions = json.loads(SCHEMA.read_text())["$defs"]
+        run = definitions["run"]["properties"]
+        single_line = {"type": "string", "pattern": "[\\r\\n]"}
+        for name, node in (
+            ("sha", definitions["report"]["properties"]["sha"]),
+            ("url", run["url"]),
+            ("started_at", run["started_at"]),
+        ):
+            with self.subTest(field=name):
+                # started_at may be null, which "not" without a type would reject
+                self.assertEqual(single_line, node.get("not"))
+
+    def unscored_target(self, name, numerator, denominator, pct):
+        return self.mutation_target(
+            name,
+            tool_score_numerator=numerator,
+            tool_score_denominator=denominator,
+            tool_score_pct=pct,
+        )
+
+    def test_native_numerator_cannot_exceed_its_denominator(self):
+        error = QUALITY_REPORT["ContractError"]
+        expected = (
+            r"\$\.target\.metrics\.tool_score_numerator: "
+            r"expected at most tool_score_denominator"
+        )
+        # 100001 / 100000 rounds to 100.00, so the percentage check passes it
+        for numerator, denominator, pct in ((50, 0, None), (100001, 100000, 100.0)):
+            with self.subTest(numerator=numerator, denominator=denominator):
+                with self.assertRaisesRegex(error, expected):
+                    QUALITY_REPORT["validate_target_document"](
+                        self.unscored_target("a", numerator, denominator, pct)
+                    )
+        QUALITY_REPORT["validate_target_document"](
+            self.unscored_target("a", 0, 0, None)
+        )
+
+    def test_aggregate_records_a_numerator_past_its_denominator(self):
+        valid = json.dumps(self.mutation_target("b"))
+        for numerator, denominator, pct in ((50, 0, None), (100001, 100000, 100.0)):
+            bad = json.dumps(
+                self.unscored_target("a", numerator, denominator, pct)
+            )
+            for texts, expected in (([bad], ["a"]), ([bad, valid], ["a", "b"])):
+                with self.subTest(numerator=numerator, targets=expected):
+                    report, summary = self.aggregate_texts(
+                        texts, "mutation", "stryker", expected
+                    )
+
+                    self.assertEqual("error", report["outcome"])
+                    self.assertIsNone(report["metrics"])
+                    self.assertTrue(
+                        any(
+                            item.startswith("quality-result-0/")
+                            and "tool_score_numerator: expected at most" in item
+                            for item in report["errors"]
+                        ),
+                        report["errors"],
+                    )
+                    self.assertIn("## Contract errors", summary)
+
+    def test_a_definite_failure_outranks_a_flake(self):
+        derive = QUALITY_REPORT["derive_outcome"]
+
+        self.assertEqual(
+            "failed", derive([{"outcome": "flaked"}, {"outcome": "failed"}], [])
+        )
+        self.assertEqual(
+            ("error", "crashed", "cancelled", "failed", "flaked"),
+            QUALITY_REPORT["OUTCOME_PRIORITY"],
+        )
+
+    def test_summary_says_when_no_mutant_was_scored(self):
+        document = self.mutation_target(
+            "a",
+            killed=0,
+            timeout=0,
+            survived=0,
+            no_coverage=0,
+            tool_score_numerator=0,
+            tool_score_denominator=0,
+            tool_score_pct=None,
+        )
+
+        def mutate(input_dir):
+            shutil.rmtree(input_dir)
+            (input_dir / "quality-result-a").mkdir(parents=True)
+            (input_dir / "quality-result-a" / "target-result.json").write_text(
+                json.dumps(document)
+            )
+
+        result, report, summary = self.aggregate(
+            "native-score",
+            track="mutation",
+            tool="stryker",
+            expected=["a"],
+            input_mutator=mutate,
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIsNone(report["metrics"]["canonical_score_pct"])
+        self.assertIn("\n- Canonical score: n/a (no scored mutants)\n", summary)
+        self.assertNotIn("Native score", summary)
+
+    def summary_for(self, diagnostic="x", errors=(), name="a", definition=None):
+        metrics = None
+        if definition is not None:
+            metrics = {
+                "canonical_score_pct": 50.0,
+                "tool_score_pct": 50.0,
+                "tool_score_definition": definition,
+            }
+        return QUALITY_REPORT["build_summary"](
+            {
+                "report_name": "Report",
+                "track": "mutation",
+                "tool": "stryker",
+                "policy": "advisory",
+                "completeness": {"expected": 1, "reported": 1, "complete": True},
+                "outcome": "failed",
+                "metrics": metrics,
+                "targets": [
+                    {"name": name, "outcome": "failed", "diagnostic": diagnostic}
+                ],
+                "errors": list(errors),
+            }
+        )
+
+    def test_summary_keeps_untrusted_text_in_code_spans(self):
+        for text, span in (
+            ("got <nil>", "`got <nil>`"),
+            ("*T and *T", "`*T and *T`"),
+            ("use `x` here", "``use `x` here``"),
+            ("a ``` b", "````a ``` b````"),
+            ("ends with `tick`", "`` ends with `tick` ``"),
+            ("`starts", "`` `starts ``"),
+            (" both ", "`  both  `"),
+            (" lead", "` lead`"),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(
+                    "\n- `a`: failed: {0}\n".format(span),
+                    self.summary_for(diagnostic=text),
+                )
+
+    def test_summary_code_spans_names_errors_and_definitions(self):
+        summary = self.summary_for(
+            name="internal/<x>/`y`",
+            errors=["$: unknown field(s): <nil>", "$: unknown field(s): a\n\n## b"],
+            definition="killed / <covered>",
+        )
+
+        self.assertIn("\n- `` internal/<x>/`y` ``: failed: `x`\n", summary)
+        self.assertIn("\n- `$: unknown field(s): <nil>`\n", summary)
+        self.assertIn("\n- `$: unknown field(s): a ## b`\n", summary)
+        self.assertIn(
+            "\n- Native score: **50.00%** (`killed / <covered>`)\n", summary
+        )
+        self.assertTrue(summary.startswith("# Report\n"))
 
     def aggregate(
         self,

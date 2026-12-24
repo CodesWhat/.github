@@ -85,6 +85,21 @@ class TrackedValidationTest(unittest.TestCase):
                 self.assert_invalid("data", "Psych::SyntaxError")
                 self.write(name, "ok: true\n", tracked=True)
 
+    def test_every_yaml_document_is_parsed(self):
+        name = ".github/multi.yml"
+        self.write(name, "ok: true\n---\nalso: true\n", tracked=True)
+        self.assert_valid("data")
+        self.write(name, "ok: true\n---\nbroken: [\n", tracked=True)
+        self.assert_invalid("data", "Psych::SyntaxError")
+        self.assert_invalid("data", f"({name})")
+
+    def test_yaml_is_read_as_utf8_in_any_locale(self):
+        name = self.repo / ".github/accents.yml"
+        self.write(".github/accents.yml", "", tracked=True)
+        name.write_bytes("\ufeffname: caf\u00e9\n---\nnext: \u65e5\n".encode("utf-8"))
+        result = self.run_validation("data", env={**os.environ, "LC_ALL": "C"})
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_invalid_tracked_markdown_paths_are_literal(self):
         for name in ("docs/bad [x].md", ".github/hidden.md", "#note.md"):
             with self.subTest(name=name):

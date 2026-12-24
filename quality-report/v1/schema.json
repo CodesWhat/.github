@@ -34,15 +34,24 @@
       "properties": {
         "seed": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "corpus": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -112,7 +121,10 @@
         },
         "tool_score_definition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -158,7 +170,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "outcome": {
           "$ref": "#/$defs/outcome"
@@ -178,7 +192,10 @@
         },
         "diagnostic": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "reproduction": {
           "$ref": "#/$defs/reproduction"
@@ -498,7 +515,10 @@
         },
         "tool_score_definition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -552,7 +572,10 @@
       "properties": {
         "id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "attempt": {
           "type": "integer",
@@ -561,19 +584,30 @@
         },
         "event": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         },
         "started_at": {
           "type": [
             "string",
             "null"
           ],
-          "format": "date-time"
+          "format": "date-time",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -631,22 +665,35 @@
         },
         "repository": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "ref": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "sha": {
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^[0-9a-f]{40}$",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         },
         "run": {
           "$ref": "#/$defs/run"
         },
         "report_name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "track": {
           "type": "string",

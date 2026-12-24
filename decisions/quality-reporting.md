@@ -1,6 +1,6 @@
 # Quality Reporting
 
-Last updated: 2026-08-13
+Last updated: 2026-12-24
 
 ## Decision
 
@@ -69,6 +69,14 @@ The Python validator is authoritative for cross-field semantics that JSON
 Schema cannot express, including unique and sorted target names, recomputed
 completeness, outcomes, and aggregate metrics.
 
+The validator rejects CR and LF in every string field it reads, and the schema
+says the same for free-text fields. `errors` entries are the exception, since
+they can quote untrusted field names.
+
+When targets don't all pass, the report takes the first outcome present in this
+order: `error`, `crashed`, `cancelled`, `failed`, `flaked`. A definite failure
+isn't reported as a flake. Any contract error makes the outcome `error`.
+
 Mutation metrics are:
 
 - `killed`, `timeout`, `survived`, `no_coverage`, `invalid`, `ignored`
@@ -81,7 +89,8 @@ Mutation metrics are:
 Each target also supplies the native numerator and denominator. The aggregate
 weights those counts instead of averaging percentages, and rejects mixed native
 score definitions. The native score remains available with its definition.
-Only the canonical score is comparable across mutation tools.
+Only the canonical score is comparable across mutation tools. A target whose
+numerator is larger than its denominator is rejected.
 
 Fuzz metrics include the declared budget, elapsed time, and executions or new
 interesting inputs when the runner exposes them. Do not compare execution
@@ -109,6 +118,9 @@ Outputs:
 - `reported_targets`
 - `outcome`
 - `canonical_score_pct` for mutation reports
+
+A calling job that `needs:` the matrix also needs `if: always()`, or GitHub
+skips it when a leg fails. It must grant `actions: read` and `contents: read`.
 
 The aggregate artifact is named
 `quality-report-<track>-<run_id>-<attempt>` and contains `report.json` plus
@@ -147,6 +159,8 @@ artifacts.
   tool crash, parse error, invalid contract, or policy failure.
 - Numeric mutation badges publish only a complete canonical score. An
   incomplete run displays `partial N/M`, never a subset score or stale score.
+- A badge must check both `completeness` and `outcome`. A set with a cancelled
+  target can still be complete and carry a score.
 - Do not commit badge JSON to `main`. Bot commits bypass the dev-to-main flow
   and make telemetry part of source history.
 - Use the native workflow-status badge as the stable shared badge. Put numeric

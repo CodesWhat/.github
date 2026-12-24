@@ -20,7 +20,7 @@ TRACK_TOOLS = {
 }
 POLICIES = {"advisory", "signal"}
 OUTCOMES = {"passed", "failed", "crashed", "flaked", "cancelled", "error"}
-OUTCOME_PRIORITY = ("error", "crashed", "cancelled", "flaked", "failed")
+OUTCOME_PRIORITY = ("error", "crashed", "cancelled", "failed", "flaked")
 MUTATION_COUNT_FIELDS = (
     "killed",
     "timeout",
@@ -224,6 +224,12 @@ def validate_mutation_target_metrics(metrics, path):
     denominator = require_integer(
         metrics["tool_score_denominator"], path + ".tool_score_denominator"
     )
+    if numerator > denominator:
+        raise ContractError(
+            "{0}.tool_score_numerator: expected at most tool_score_denominator".format(
+                path
+            )
+        )
     require_percentage(
         metrics["tool_score_pct"], path + ".tool_score_pct", nullable=True
     )
@@ -636,6 +642,20 @@ def collect_targets(input_dir, expected_targets, track, tool):
     return [reported[name] for name in sorted(reported)], sorted(set(errors))
 
 
+def code_span(text):
+    # Contract errors can quote field names that hold line breaks.
+    text = re.sub(r"[\r\n]+", " ", text)
+    longest = max(map(len, re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    if (
+        text.startswith("`")
+        or text.endswith("`")
+        or (text.startswith(" ") and text.endswith(" "))
+    ):
+        text = " {0} ".format(text)
+    return fence + text + fence
+
+
 def build_summary(report):
     completeness = report["completeness"]
     if completeness["complete"]:
@@ -658,25 +678,29 @@ def build_summary(report):
     if report["track"] == "mutation" and metrics is not None:
         canonical = metrics["canonical_score_pct"]
         native = metrics["tool_score_pct"]
-        if canonical is not None:
+        if canonical is None:
+            lines.append("- Canonical score: n/a (no scored mutants)")
+        else:
             lines.append("- Canonical score: **{0:.2f}%**".format(canonical))
         if native is not None:
             lines.append(
                 "- Native score: **{0:.2f}%** ({1})".format(
-                    native, metrics["tool_score_definition"]
+                    native, code_span(metrics["tool_score_definition"])
                 )
             )
     lines.extend(("", "## Targets", ""))
     for target in report["targets"]:
         detail = ""
         if "diagnostic" in target:
-            detail = ": {0}".format(target["diagnostic"])
+            detail = ": {0}".format(code_span(target["diagnostic"]))
         lines.append(
-            "- `{0}`: {1}{2}".format(target["name"], target["outcome"], detail)
+            "- {0}: {1}{2}".format(
+                code_span(target["name"]), target["outcome"], detail
+            )
         )
     if report["errors"]:
         lines.extend(("", "## Contract errors", ""))
-        lines.extend("- {0}".format(error) for error in report["errors"])
+        lines.extend("- {0}".format(code_span(error)) for error in report["errors"])
     return "\n".join(lines) + "\n"
 
 
