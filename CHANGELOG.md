@@ -5,7 +5,7 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-23 ([#130](https://github.com/CodesWhat/.github/pull/130))
 
 - Updated setup-node to v7.2.0, codeql-action to v4.39.6 and harden-runner to
   v2.24.0. If you call `node-ci.yml` in block mode, allow
