@@ -50,7 +50,7 @@ if command -v shellcheck >/dev/null 2>&1; then
   python3 scripts/lint_composite_actions.py
 
   echo "==> shell scripts"
-  git ls-files -z '*.sh' | xargs -0 shellcheck
+  git ls-files -z '*.sh' | xargs -0 shellcheck --
 else
   echo "shellcheck not installed locally; CI will run it"
 fi

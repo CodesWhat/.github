@@ -10,7 +10,7 @@ subject="$(head -n 1 "$msg_file")"
 case "$subject" in
   "Merge branch '"*|"Merge branches '"*|"Merge pull request #"*) exit 0 ;;
   "Merge remote-tracking branch '"*|"Merge remote-tracking branches '"*) exit 0 ;;
-  "Merge tag '"*|"Merge tags '"*|"Merge commit '"*|"Merge commits '"*) exit 0 ;;
+  "Merge tag '"*|"Merge tags '"*|"Merge commit '"*|"Merge commits '"*|"Merge https://"*) exit 0 ;;
   fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
 esac
 

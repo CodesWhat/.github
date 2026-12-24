@@ -22,6 +22,7 @@ ACCEPTED = [
     'Revert "feat: x"',
     "Merge tag 'v1.0.0'",
     "Merge commit 'abc1234'",
+    "Merge https://github.com/a/b into topic",
     "Merge branches 'a' and 'b'",
     "Merge remote-tracking branches 'o/a' and 'o/b'",
     "Merge tags 'v1' and 'v2'",

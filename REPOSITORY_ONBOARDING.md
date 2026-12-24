@@ -228,7 +228,7 @@ mechanical rather than a judgement call:
 
 ```sh
 git fetch origin main
-git ls-remote --tags origin | grep "$(git rev-parse origin/main)"
+git ls-remote --tags origin | grep "$(git rev-parse FETCH_HEAD)"
 ```
 
 An annotated tag shows up as the peeled `refs/tags/v1.2.3^{}` line, and no

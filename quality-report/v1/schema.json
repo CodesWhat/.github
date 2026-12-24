@@ -592,14 +592,22 @@
         "url": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://"
+          "pattern": "^https://",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         },
         "started_at": {
           "type": [
             "string",
             "null"
           ],
-          "format": "date-time"
+          "format": "date-time",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -671,7 +679,11 @@
         },
         "sha": {
           "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
+          "pattern": "^[0-9a-f]{40}$",
+          "not": {
+            "type": "string",
+            "pattern": "[\\r\\n]"
+          }
         },
         "run": {
           "$ref": "#/$defs/run"

@@ -239,7 +239,7 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertTrue({"version", "environment"} <= self.required_form_ids(form))
 
     def test_ci_and_local_validation_lint_tracked_shell_scripts(self):
-        command = "git ls-files -z '*.sh' | xargs -0 shellcheck"
+        command = "git ls-files -z '*.sh' | xargs -0 shellcheck --"
         local = self.read_text("scripts/validate.sh")
         workflow = self.read_text(".github/workflows/standards-validation.yml")
 

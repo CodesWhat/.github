@@ -1415,6 +1415,19 @@ class QualityReportContractTest(unittest.TestCase):
                 self.assertEqual({"pattern": "[\\r\\n]"}, node.get("not"))
                 self.assertNotIn("pattern", node)
 
+    def test_schema_rejects_a_trailing_newline_in_formatted_fields(self):
+        definitions = json.loads(SCHEMA.read_text())["$defs"]
+        run = definitions["run"]["properties"]
+        single_line = {"type": "string", "pattern": "[\\r\\n]"}
+        for name, node in (
+            ("sha", definitions["report"]["properties"]["sha"]),
+            ("url", run["url"]),
+            ("started_at", run["started_at"]),
+        ):
+            with self.subTest(field=name):
+                # started_at may be null, which "not" without a type would reject
+                self.assertEqual(single_line, node.get("not"))
+
     def unscored_target(self, name, numerator, denominator, pct):
         return self.mutation_target(
             name,

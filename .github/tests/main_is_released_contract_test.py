@@ -339,7 +339,12 @@ class MainIsReleasedContractTest(unittest.TestCase):
                         ["git", "init", "-q", *args], env=env, check=True,
                         capture_output=True,
                     )
-                git("remote", "add", "origin", str(origin))
+                # A single-branch clone of another branch has no origin/main.
+                git("config", "remote.origin.url", str(origin))
+                git(
+                    "config", "remote.origin.fetch",
+                    "+refs/heads/dev:refs/remotes/origin/dev",
+                )
                 git("commit", "-q", "--allow-empty", "-m", "release")
                 git(*tag)
                 git("push", "-q", "origin", "HEAD:refs/heads/main")
