@@ -1,9 +1,9 @@
 # Repository onboarding
 
-Use this checklist when a repository joins CodesWhat. Complete the mandatory
-section for every repository, then add only the language and delivery checks
-that apply. A repository is not compliant because it copied another project's
-files. Its hooks, workflows, and required checks must exercise its own build and
+Use this checklist when a repository joins CodesWhat. Work through sections 1
+to 3 for every repository, then add only the language and delivery checks that
+apply. A repository is not compliant because it copied another project's files.
+Its hooks, workflows, and required checks must exercise its own build and
 release paths.
 
 This document defines the target state for a repository being onboarded. Its
@@ -32,10 +32,14 @@ and verification contracts until a scoped change updates them.
   services, and integration-test dependencies. This inventory determines the
   conditional CI in section 4.
 
-The mandatory controls below apply even to documentation and infrastructure
-repositories. Language-specific tests do not.
+Sections 2 and 3 cover documentation and infrastructure repositories too.
+Language-specific tests do not.
 
-## 2. Add the mandatory repository files
+## 2. Add the repository files and settings
+
+Items that name a condition, such as "Where CodeRabbit is adopted", apply only
+when it's true. The rest apply to every repository. A recommended recipe
+is one way to complete its item, and an equivalent setup is fine.
 
 ### Ownership and contributor instructions
 
@@ -60,25 +64,29 @@ repositories. Language-specific tests do not.
   conventions, commit convention, hook behavior, release or branch model, and
   any invariants that must not be broken. Do not put secrets or local-only
   planning details in it.
-- [ ] Add `CONTRIBUTING.md` when the repository accepts contributions. It must
-  agree with `AGENTS.md` about commands, branches, reviews, tests, and commits.
-- [ ] Rely on this repository's org-default community-health files
-  (CONTRIBUTING baseline, `SECURITY.md`, issue forms, PR template,
-  `CODE_OF_CONDUCT.md`). Add a local override only when the repository needs
-  repo-specific content, never as a reflex copy.
-- [ ] Public product repositories: enable GitHub Discussions and state the
+- [ ] Use this repository's default community-health files (`CONTRIBUTING.md`,
+  `SECURITY.md`, issue forms, PR template and `CODE_OF_CONDUCT.md`). GitHub
+  shows them for any CodesWhat repository that doesn't have its own. Add a
+  local file only when the repository needs different content.
+- [ ] When contributors need repository-specific commands, branches or review
+  steps, add a local `CONTRIBUTING.md`. It must agree with `AGENTS.md` about
+  commands, branches, reviews, tests, and commits.
+- [ ] For a public product repository, enable GitHub Discussions and state the
   routing in the README's Community section (durable bugs and feature
   requests go to Issues, open-ended Q&A and ideas to Discussions, chat to
   Discord). Meta and infrastructure repositories keep Discussions off.
-- [ ] Add tool-specific contributor instructions only when the tool is used.
+- [ ] When a tool needs its own contributor instructions, add them.
   For example, `CLAUDE.md` can supplement `AGENTS.md`, but it does not replace
   the required `AGENTS.md`.
 
 ### Security, license, and repository metadata
 
-- [ ] Add a root `SECURITY.md` that names supported versions, defines the
-  security scope, tells reporters not to open a public issue, lists
-  `security@codeswhat.com`, and gives response expectations. Link to the
+- [ ] Check that the default [`SECURITY.md`](SECURITY.md) is accurate for the
+  repository. It supports only the latest maintained release or branch.
+- [ ] When the repository supports other versions or has a different security
+  scope, add a root `SECURITY.md`. It replaces the default, so name the
+  supported versions and scope, tell reporters not to open a public issue, list
+  `security@codeswhat.com`, and give response expectations. Link to the
   repository's private vulnerability reporting page when GitHub supports it;
   otherwise document email or another private reporting channel.
 - [ ] Enable private vulnerability reporting when GitHub offers it for the
@@ -124,8 +132,9 @@ repositories. Language-specific tests do not.
   review capacity on every in-progress push. Scope opt-in and incremental-review
   changes through normal review, preserving required review evidence. Verify
   non-default integration targets and stacked PR behavior before relying on them.
-- [ ] Confirm CodeRabbit can access the repository and posts an actual review
-  comment. A green check without review output is not enough for this test.
+- [ ] Where CodeRabbit is adopted, confirm it can access the repository and
+  posts an actual review comment. A green check without review output is not
+  enough for this test.
   Inspect the effective plan, selected-file limit and remaining capacity; public
   repository visibility is not a promise of unlimited review. A quota-only green
   check is not delivered review. Required non-author approval still applies, and
@@ -183,8 +192,8 @@ script, is accepted when it covers the same checks.
 
 - [ ] Enforce the repository's commit convention at `commit-msg`. Without an
   existing convention, use plain Conventional Commits:
-  `<type>(scope): <description>`. Allowed types are `feat`, `fix`, `docs`,
-  `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`.
+  `<type>(<optional scope>): <description>`. Allowed types are `feat`, `fix`,
+  `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`.
   Do not weaken or bypass an existing commit-message hook.
 - [ ] Make the pre-push check sequential and fail-fast. Start with a clean-tree
   check, then run the same formatter/linter, tests, build, and workflow-security

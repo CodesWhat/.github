@@ -5,6 +5,12 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- **Documentation only.** The [onboarding checklist](REPOSITORY_ONBOARDING.md)
+  says which section 2 items apply to every repository. It also explains when
+  to use the default security policy and when to add your own.
+
 ## 2026-12-21 ([#126](https://github.com/CodesWhat/.github/pull/126))
 
 - **Documentation only.** The [pinning guide](README.md) shows how to check
