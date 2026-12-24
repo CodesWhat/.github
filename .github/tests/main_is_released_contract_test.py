@@ -305,14 +305,55 @@ class MainIsReleasedContractTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("none of which is a release version tag", result.stderr)
 
-    def test_onboarding_checks_tags_the_way_the_workflow_does(self):
+    def test_onboarding_release_check_reads_tags_from_the_remote(self):
+        """Run the guide's own commands. A tag that only exists locally must
+        not make main look released."""
         guide = (ROOT / "REPOSITORY_ONBOARDING.md").read_text(encoding="utf-8")
-
-        self.assertIn("git tag --points-at HEAD", self.read_workflow())
-        self.assertIn(
-            "git fetch --tags origin\ngit tag --points-at origin/main\n", guide
-        )
+        blocks = [
+            block
+            for block in re.findall(r"^```sh\n(.*?)^```$", guide, re.MULTILINE | re.DOTALL)
+            if "git ls-remote" in block
+        ]
+        self.assertEqual(1, len(blocks))
         self.assertNotIn("git describe --exact-match", guide)
+        env = isolated_env(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+
+        cases = (
+            ("lightweight", ["tag", "v1.2.3"], True, "refs/tags/v1.2.3"),
+            ("annotated", ["tag", "-a", "v1.2.3", "-m", "r"], True, "refs/tags/v1.2.3^{}"),
+            ("local only", ["tag", "v1.2.3"], False, None),
+        )
+        for label, tag, push, listed in cases:
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                origin = Path(tmp) / "origin.git"
+                work = Path(tmp) / "work"
+
+                def git(*args):
+                    return subprocess.run(
+                        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                        cwd=work, env=env, check=True, capture_output=True, text=True,
+                    ).stdout.strip()
+
+                for args in (["--bare", str(origin)], [str(work)]):
+                    subprocess.run(
+                        ["git", "init", "-q", *args], env=env, check=True,
+                        capture_output=True,
+                    )
+                git("remote", "add", "origin", str(origin))
+                git("commit", "-q", "--allow-empty", "-m", "release")
+                git(*tag)
+                git("push", "-q", "origin", "HEAD:refs/heads/main")
+                if push:
+                    git("push", "-q", "origin", "refs/tags/v1.2.3")
+
+                result = subprocess.run(
+                    ["bash", "-c", blocks[0]], cwd=work, env=env,
+                    capture_output=True, text=True,
+                )
+
+                head = git("rev-parse", "HEAD")
+                expected = f"{head}\t{listed}\n" if listed else ""
+                self.assertEqual(expected, result.stdout, result.stderr)
 
     def read_workflow(self):
         self.assertTrue(WORKFLOW.is_file(), f"missing workflow: {WORKFLOW}")

@@ -37,13 +37,18 @@ ACCEPTED = [
     "docs: a \u2192 b",
     "docs: \u201cquoted\u201d \u2018text\u2019",
     "docs: 1\u20132 \u2026 \u20ac5",
+    "docs: document \u2610 task markers",
+    "docs: explain \u2713 marks",
+    "fix: \u2600 sun",
 ]
 
 EMOJI = [
     "feat: add \U0001F680",
     "feat: \U0001F600 faces",
     "fix: done \u2705",
-    "fix: \u2600 sun",
+    "fix: \u2600\ufe0f sun",
+    "fix: \u231a watch",
+    "fix: \u26a1 fast",
     "fix: last \u27bf",
     "docs: \u2b50 star",
     "docs: \u2b55 circle",

@@ -22,10 +22,9 @@ alone don’t require a new pin. Repositories read the Renovate preset from
 - The issue chooser links to the [security policy](SECURITY.md). GitHub was
   dropping the old email link. The bug and question forms point to private
   reporting first, and the bug form works for websites.
-- The Renovate preset keeps Vite and Vitest majors in the same PR as the rest of
-  their group.
-- The [onboarding checklist](REPOSITORY_ONBOARDING.md) checks release tags the
-  same way `main-is-released.yml` does.
+- The [onboarding checklist](REPOSITORY_ONBOARDING.md) checks release tags on
+  the remote. The old command missed lightweight tags and accepted any annotated
+  tag.
 
 ## 2026-12-24 ([#133](https://github.com/CodesWhat/.github/pull/133))
 

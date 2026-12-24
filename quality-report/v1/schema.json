@@ -35,17 +35,23 @@
         "seed": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "path": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "corpus": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -116,7 +122,9 @@
         "tool_score_definition": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -162,7 +170,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "outcome": {
           "$ref": "#/$defs/outcome"
@@ -183,7 +193,9 @@
         "diagnostic": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "reproduction": {
           "$ref": "#/$defs/reproduction"
@@ -504,7 +516,9 @@
         "tool_score_definition": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         }
       }
     },
@@ -559,7 +573,9 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "attempt": {
           "type": "integer",
@@ -569,7 +585,9 @@
         "event": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "url": {
           "type": "string",
@@ -640,12 +658,16 @@
         "repository": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "ref": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "sha": {
           "type": "string",
@@ -657,7 +679,9 @@
         "report_name": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^\\r\\n]+$"
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
         },
         "track": {
           "type": "string",

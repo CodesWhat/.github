@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -1317,17 +1318,18 @@ class QualityReportContractTest(unittest.TestCase):
             for index, item in enumerate(value):
                 yield from self.string_schema_nodes(item, path + (str(index),))
 
+    def schema_accepts(self, node, value):
+        if not node.get("minLength", 0) <= len(value) <= node.get("maxLength", len(value)):
+            return False
+        if "pattern" in node and re.search(node["pattern"], value) is None:
+            return False
+        return "not" not in node or re.search(node["not"]["pattern"], value) is None
+
     def test_schema_and_validator_agree_that_free_text_is_one_line(self):
         schema = json.loads(SCHEMA.read_text())
-        single_line = "^[^\\r\\n]+$"
-        patterned = set()
-        unconstrained = set()
+        nodes = {}
         for path, node in self.string_schema_nodes(schema["$defs"], ()):
-            name = "/".join(part for part in path if part != "properties")
-            if node.get("pattern") == single_line:
-                patterned.add(name)
-            elif not {"pattern", "enum", "const", "format"} & set(node):
-                unconstrained.add(name)
+            nodes["/".join(part for part in path if part != "properties")] = node
 
         _result, mutation, _summary = self.aggregate(
             "native-score",
@@ -1387,19 +1389,31 @@ class QualityReportContractTest(unittest.TestCase):
             "report/report_name": in_report("report_name"),
         }
 
-        self.assertEqual(set(fields), patterned)
+        unconstrained = {
+            name
+            for name, node in nodes.items()
+            if name not in fields and not {"pattern", "enum", "const", "format"} & set(node)
+        }
         # errors can quote untrusted field names, so Python takes any text there
         self.assertEqual({"report/errors/items"}, unconstrained)
+        ordinary = mutation["metrics"]["tool_score_definition"]
         for name, build in fields.items():
-            for newline in ("\n", "\r"):
-                with self.subTest(field=name, newline=newline):
+            node = nodes[name]
+            with self.subTest(field=name, value=ordinary):
+                self.assertTrue(self.schema_accepts(node, ordinary))
+                QUALITY_REPORT["validate_document"](build(ordinary))
+            for value in ("x\n", "\nx", "a\nb", "x\r", "a\rb"):
+                with self.subTest(field=name, value=value):
+                    self.assertFalse(self.schema_accepts(node, value))
                     with self.assertRaisesRegex(
                         QUALITY_REPORT["ContractError"],
                         name.rsplit("/", 1)[1] + ": expected non-empty single-line",
                     ):
-                        QUALITY_REPORT["validate_document"](
-                            build("a{0}b".format(newline))
-                        )
+                        QUALITY_REPORT["validate_document"](build(value))
+            # "pattern": "^...$" lets a final LF through Python's regex engine
+            with self.subTest(field=name, form="not"):
+                self.assertEqual({"pattern": "[\\r\\n]"}, node.get("not"))
+                self.assertNotIn("pattern", node)
 
     def unscored_target(self, name, numerator, denominator, pct):
         return self.mutation_target(
