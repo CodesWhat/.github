@@ -7,9 +7,13 @@ alone don’t require a new pin. Repositories read the Renovate preset from
 
 ## Unreleased
 
-- **Documentation only.** The [onboarding checklist](REPOSITORY_ONBOARDING.md)
-  says which section 2 items apply to every repository. It also explains when
-  to use the default security policy and when to add your own.
+- Updated setup-node to v7.2.0, codeql-action to v4.39.6 and harden-runner to
+  v2.24.0. If you call `node-ci.yml` in block mode, allow
+  `raw.githubusercontent.com:443`. setup-node uses it when the GitHub API can't
+  return the Node version list.
+- The [onboarding checklist](REPOSITORY_ONBOARDING.md) says which section 2
+  items apply to every repository. It also explains when to use the default
+  security policy and when to add your own.
 
 ## 2026-12-21 ([#126](https://github.com/CodesWhat/.github/pull/126))
 
