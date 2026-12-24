@@ -34,15 +34,18 @@
       "properties": {
         "seed": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "corpus": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         }
       }
     },
@@ -112,7 +115,8 @@
         },
         "tool_score_definition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         }
       }
     },
@@ -178,7 +182,8 @@
         },
         "diagnostic": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "reproduction": {
           "$ref": "#/$defs/reproduction"
@@ -498,7 +503,8 @@
         },
         "tool_score_definition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         }
       }
     },
@@ -552,7 +558,8 @@
       "properties": {
         "id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "attempt": {
           "type": "integer",
@@ -561,7 +568,8 @@
         },
         "event": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "url": {
           "type": "string",
@@ -631,11 +639,13 @@
         },
         "repository": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "ref": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "sha": {
           "type": "string",
@@ -646,7 +656,8 @@
         },
         "report_name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$"
         },
         "track": {
           "type": "string",
