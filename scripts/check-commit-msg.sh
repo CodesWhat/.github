@@ -17,7 +17,8 @@ pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0
 if ! [[ "$subject" =~ $pattern ]]; then
   {
     echo "commit subject must be plain Conventional Commits:"
-    echo "  <type>(scope): <description>"
+    echo "  <type>(<optional scope>): <description>"
+    echo "  for example: fix: handle empty input, or fix(parser): handle empty input"
     echo "allowed types: feat fix docs style refactor perf test build ci chore revert"
     echo "got: $subject"
   } >&2
