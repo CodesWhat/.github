@@ -48,7 +48,9 @@ def main():
             )
     else:
         profile = Path("profile/README.md")
-        markdown = [path for path in paths if path.suffix == ".md" and path != profile]
+        # CLAUDE.md is a one-line import of AGENTS.md, so it has no heading.
+        skipped = {profile, Path("CLAUDE.md")}
+        markdown = [path for path in paths if path.suffix == ".md" and path not in skipped]
         command = ["npx", "--yes", "markdownlint-cli2@0.23.2", "--no-globs"]
         if markdown:
             subprocess.run(
