@@ -228,7 +228,7 @@ mechanical rather than a judgement call:
 
 ```sh
 git fetch origin main
-git ls-remote --tags origin | grep "$(git rev-parse FETCH_HEAD)"
+git ls-remote --tags origin | grep "^$(git rev-parse FETCH_HEAD)"
 ```
 
 An annotated tag shows up as the peeled `refs/tags/v1.2.3^{}` line, and no
@@ -467,8 +467,9 @@ and [CLI versus Cloud](https://docs.qlty.sh/cli-vs-cloud) documentation.
 - [ ] Run `find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name
   '*.yaml' \) -exec actionlint {} +` and `zizmor .github/workflows/` when GitHub
   Actions workflows are present.
-- [ ] Install dependencies from a clean checkout, run the full local hook
-  pipeline, and run the production build.
+- [ ] From a clean checkout, run the full local hook pipeline. Install
+  dependencies first when the repository has any, and run the production build
+  when it ships a buildable artifact.
 - [ ] Open a feature PR into the repository's integration target and, when it
   promotes to `main`, a promotion PR. Use the model recorded in section 1. Wait
   for all CI and the delivered review the repository requires on each, address
