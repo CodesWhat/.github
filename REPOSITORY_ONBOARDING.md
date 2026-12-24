@@ -432,7 +432,9 @@ and [CLI versus Cloud](https://docs.qlty.sh/cli-vs-cloud) documentation.
 
 - [ ] Keep release construction separate from ordinary CI. A release-cut
   workflow should validate the version and changelog, prove the releasable tree
-  is the intended tree, and create the tag from `main` only after CI succeeds.
+  is the intended tree, and create the tag only after CI succeeds. Tag from the
+  branch your release model names in section 1. In the released-`main` model,
+  stable releases are tagged on `main` and prereleases on `dev/vX.Y`.
 - [ ] When a release syncs an integration branch to `main`, compare the two
   trees with `git diff --quiet`, not commit ancestry. CodesWhat repositories
   may squash-merge, so identical trees do not necessarily share the expected

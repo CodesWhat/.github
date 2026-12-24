@@ -56,10 +56,14 @@ skip decisions.
   segment.
   A leading `./` is ignored and a trailing `/` means `/**`. An unparseable
   glob makes the result `true`: an unclosed `[`, a bad range, `**` inside a
-  segment, braces (`{` or `}`), a leading `/`, or a POSIX class (`[[:`).
+  segment, braces (`{` or `}`), a backslash, a leading `/`, or a POSIX class
+  (`[[:`). There's no backslash escaping, so write `[[]` for a literal `[`,
+  as in `app/[[]slug]/**`.
   `#` comments and blank lines are ignored. A leading `!` excludes. Include
-  patterns match case-insensitively, since over-triggering is safe. Exclude
-  patterns are case-sensitive, so `!docs/**` never hides `Docs/x`.
+  patterns match case-insensitively, since over-triggering is safe. The
+  exception is a negated class: `[!a-z]` compares the exact character, so it
+  matches `R` but not `r`. Exclude patterns are case-sensitive, so `!docs/**`
+  never hides `Docs/x`.
 - `github-token`: defaults to `github.token`.
 - Output `run` is exactly `true` or `false`.
 

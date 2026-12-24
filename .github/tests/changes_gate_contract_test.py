@@ -216,7 +216,8 @@ class ChangesGateContractTest(unittest.TestCase):
 
     def test_unsupported_glob_syntax_runs(self):
         for pattern in ("Sources/{a,b}/**", "Sources/a}", "{a", "/Sources/**",
-                        "Sources/[[:alpha:]].swift", "!{a,b}", "!/docs/**", "Sources/**.swift/**x"):
+                        "Sources/[[:alpha:]].swift", "!{a,b}", "!/docs/**", "Sources/**.swift/**x",
+                        "app/\\[slug\\]/**", "!docs\\a.md"):
             with self.subTest(pattern=pattern):
                 out, _ = run_gate("pull_request", [entry("docs/a.md")],
                                   patterns="Sources/**\n" + pattern)
@@ -641,6 +642,24 @@ class ChangesGateContractTest(unittest.TestCase):
         self.assertRun("true", out)
         out, _ = run_gate("pull_request", [entry("docs.txt")], patterns="[K].txt")
         self.assertRun("false", out)
+
+    def test_negated_class_includes_over_trigger(self):
+        cases = (
+            ("[!a-z]*", "README.md", "true"),
+            ("[!a-z]*", "readme.md", "false"),
+            ("[!A]*", "A.swift", "false"),
+            ("**\n![!a-z]*", "README.md", "false"),
+            ("**\n![!a-z]*", "readme.md", "true"),
+        )
+        for pattern, name, expected in cases:
+            with self.subTest(pattern=pattern, name=name):
+                out, _ = run_gate("pull_request", [entry(name)], patterns=pattern)
+                self.assertRun(expected, out)
+
+    def test_literal_bracket_is_written_as_a_class(self):
+        out, _ = run_gate("pull_request", [entry("app/[slug]/page.tsx")],
+                          patterns="app/[[]slug]/**")
+        self.assertRun("true", out)
 
     def test_class_ignores_multi_character_folds(self):
         out, _ = run_gate("pull_request", [entry("\u00df.txt")], patterns="[!a-z].txt")

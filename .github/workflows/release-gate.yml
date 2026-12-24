@@ -4,7 +4,9 @@ on:
   workflow_call:
     inputs:
       target-sha:
-        description: Full commit SHA whose push runs (branch or tag) must have succeeded
+        description: >-
+          Full commit SHA. For each listed workflow, at least one push run
+          (branch or tag) of this SHA must have succeeded.
         required: true
         type: string
       workflow-files-json:

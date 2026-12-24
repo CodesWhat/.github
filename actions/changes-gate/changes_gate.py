@@ -129,6 +129,9 @@ def token_matches(token, ch, fold):
         return True
     if kind == "c":
         return ch == token[1] or (fold and not variants(ch).isdisjoint(token[2]))
+    # A negated class compares exactly: folding would only shrink what it
+    # matches, and an include must over-trigger.
+    fold = fold and not token[1]
     seen = variants(ch) if fold else {ch}
     hit = False
     for lo, hi in token[2]:
@@ -171,7 +174,8 @@ class Glob:
     or zero or more (elsewhere) path segments."""
 
     def __init__(self, pattern, fold):
-        if "{" in pattern or "}" in pattern or pattern.startswith("/") or "[[:" in pattern:
+        if ("{" in pattern or "}" in pattern or "\\" in pattern
+                or pattern.startswith("/") or "[[:" in pattern):
             raise ValueError("unsupported glob syntax")
         self.fold = fold
         segments = []

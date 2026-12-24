@@ -5,6 +5,23 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## 2026-12-24 ([#133](https://github.com/CodesWhat/.github/pull/133))
+
+- The [tree-receipt example](actions/tree-receipt/README.md) gives its build
+  job `contents: read`. Without it, checkout fails in a private
+  repository. If you copied the example there, add the permission.
+- The [onboarding checklist](REPOSITORY_ONBOARDING.md) says which branch to tag
+  for stable releases and prereleases.
+- [changes-gate](actions/changes-gate/README.md) now runs the job for patterns
+  with a backslash, and for upper-case names against a negated class like
+  `[!a-z]*`. Both could wrongly skip it before.
+- Corrected the `release-gate.yml` `target-sha` description. It takes one
+  successful push run of each listed workflow.
+- Corrected the star chart dispatch example, which wasn't valid as written, and
+  noted that a tag trigger has to pass `branch` explicitly.
+- The [tree-receipt README](actions/tree-receipt/README.md) now says a reusable
+  workflow called from `push` or `pull_request` can reuse a result.
+
 ## 2026-12-23 ([#130](https://github.com/CodesWhat/.github/pull/130))
 
 - Updated setup-node to v7.2.0, codeql-action to v4.39.6 and harden-runner to
