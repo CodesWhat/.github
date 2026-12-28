@@ -298,15 +298,18 @@ def decode_text(data):
         return data.decode("utf-8", "replace")
 
 
+_REFUSED = object()
+
+
 def check_selection(module, pattern, name):
     """Run one (pattern, name) pair. Returns True, False, or None on refusal."""
     refusal = module.SelectionError
     try:
         first = module.matches(name, pattern)
     except refusal:
-        first = None
+        first = _REFUSED
     require(
-        first is None or first is True or first is False,
+        first is _REFUSED or first is True or first is False,
         "matches returned a non-boolean: {0!r}".format(first),
     )
     clear = getattr(module._compile_pattern, "cache_clear", None)
@@ -315,20 +318,20 @@ def check_selection(module, pattern, name):
     try:
         second = module.matches(name, pattern)
     except refusal:
-        second = None
+        second = _REFUSED
     require(
         first is second,
         "matches is not deterministic for {0!r} / {1!r}: {2} then {3}".format(
             pattern, name, first, second
         ),
     )
-    if first is not None:
+    if first is not _REFUSED:
         try:
             slashed = module.matches("a/" + name, pattern)
         except refusal:
-            slashed = None
+            slashed = _REFUSED
         require(
-            slashed is not True,
+            slashed is _REFUSED or slashed is False,
             "a name containing / matched: {0!r} / {1!r}".format(pattern, "a/" + name),
         )
         if "/" in name:
@@ -336,7 +339,7 @@ def check_selection(module, pattern, name):
                 first is False,
                 "a name containing / matched: {0!r} / {1!r}".format(pattern, name),
             )
-    return first
+    return None if first is _REFUSED else first
 
 
 def check_literal(module, literal):
@@ -605,6 +608,14 @@ def check_report_document(module, report):
         == (completeness["expected"] == completeness["reported"] and not report["errors"]),
         "completeness.complete does not match expected, reported and errors",
     )
+    require(
+        completeness["reported"] <= completeness["expected"],
+        "completeness.reported exceeds expected",
+    )
+    require(
+        completeness["reported"] == completeness["expected"] or bool(report["errors"]),
+        "targets are missing without an error",
+    )
     check_percentages(report["metrics"], "metrics")
     for index, target in enumerate(report["targets"]):
         check_percentages(target.get("metrics"), "targets[{0}].metrics".format(index))
@@ -617,6 +628,10 @@ def check_aggregate(module, texts, source):
 
     aggregate must return, write report.json (valid, UTF-8 encodable),
     summary.md and its github_output lines, and report honestly.
+
+    A source of None (raw mode) aggregates with the first file's own tool and
+    only the names in the files. Otherwise the tool is picked at random and an
+    unreported target is sometimes expected.
     """
     names = []
     track, tool = "fuzz", "go-fuzz"
@@ -628,12 +643,15 @@ def check_aggregate(module, texts, source):
             name = module.require_string(target["name"], "name", max_length=256)
             if index == 0 and document["track"] in module.TRACK_TOOLS:
                 track = document["track"]
-                tool = pick(source, sorted(module.TRACK_TOOLS[track]))
+                tool = (
+                    document["tool"] if source is None
+                    else pick(source, sorted(module.TRACK_TOOLS[track]))
+                )
         except (ValueError, KeyError, TypeError, RecursionError):
             pass
         names.append(name)
     expected = sorted(set(names))
-    if chance(source, 1, 3):
+    if source is not None and chance(source, 1, 3):
         expected.append("zz-extra-target")
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
@@ -726,7 +744,7 @@ def check_quality_report(module, data):
     rest = data[1:]
     source = ByteSource(rest)
     if mode == 0:
-        check_text(module, decode_text(rest), ByteSource(b""))
+        check_text(module, decode_text(rest), None)
         return
     if mode == 1:
         check_expected_targets(module, decode_text(rest))

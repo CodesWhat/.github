@@ -3,10 +3,11 @@
 
 Patterns and names come from the same grammar the Atheris target uses. One
 long-lived node process answers batches of pairs. A SelectionError is an
-allowed refusal and is counted. Any accepted pattern where the booleans differ
-is a failure, printed with the seed, pattern and name. Pairs that hang or throw
-in either implementation are skipped and counted, and the run fails if the
-refusal share is so large that it could have gone vacuous.
+allowed refusal and is counted. Any accepted pattern where the booleans differ,
+or where the port returns something that is not a boolean, is a failure, printed
+with the seed, pattern and name. Pairs that hang or throw in either
+implementation are skipped and counted, and the run fails if the refusal share
+is so large that it could have gone vacuous.
 """
 
 import argparse
@@ -154,6 +155,17 @@ def run(seed, pairs, batch_size, batch_timeout, pair_limit, node, allow_slash,
             comparable = [i for i, value in enumerate(ours) if isinstance(value, bool)]
             stats["refused"] += sum(1 for value in ours if value == "refused")
             stats["slow_python"] += sum(1 for value in ours if value == "slow")
+            for (pattern, name), value in zip(batch, ours):
+                if not isinstance(value, bool) and value not in ("refused", "slow"):
+                    stats["mismatches"].append(
+                        {
+                            "seed": seed,
+                            "pattern": pattern,
+                            "name": name,
+                            "port": repr(value),
+                            "minimatch": None,
+                        }
+                    )
             theirs = {}
             if comparable:
                 sent = [list(batch[i]) for i in comparable]

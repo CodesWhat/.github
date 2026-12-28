@@ -606,9 +606,15 @@ jobs:
           DARK_PATH="${OUTPUT_PATH%.svg}-dark.svg"
           # --porcelain rather than `git diff`, which reports clean for a
           # path that is new and therefore still untracked on first run.
-          if [ -z "$(git status --porcelain -- "$OUTPUT_PATH" "$DARK_PATH")" ]; then
+          # Assigned on its own line so a failed git status stops the step.
+          status="$(git status --porcelain --ignored=matching -- "$OUTPUT_PATH" "$DARK_PATH")"
+          if [ -z "$status" ]; then
             echo "::notice::chart unchanged; nothing to commit"
             exit 0
+          fi
+          if grep -q '^!!' <<<"$status"; then
+            echo "::error::${OUTPUT_PATH} or its dark variant ${DARK_PATH} is gitignored, so the chart can't be committed" >&2
+            exit 1
           fi
           # Both or neither. A README <picture> that gained a light chart and
           # kept a stale dark one shows two different histories depending on

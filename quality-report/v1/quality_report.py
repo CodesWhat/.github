@@ -547,6 +547,10 @@ def validate_report(document, path="$"):
     )
     if completeness["complete"] != expected_complete:
         raise ContractError(path + ".completeness.complete: inconsistent value")
+    if completeness["reported"] > completeness["expected"]:
+        raise ContractError(path + ".completeness.reported: exceeds expected")
+    if completeness["reported"] != completeness["expected"] and not errors:
+        raise ContractError(path + ".errors: required when targets are missing")
 
     outcome = require_enum(document["outcome"], path + ".outcome", OUTCOMES)
     if outcome != derive_outcome(targets, errors):

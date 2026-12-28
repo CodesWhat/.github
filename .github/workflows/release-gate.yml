@@ -67,12 +67,15 @@ jobs:
             echo "::error::sleep-seconds must be a nonnegative integer."
             exit 1
           fi
-          if ! jq -e '
-            type == "array"
-            and length > 0
-            and all(.[];
-              type == "string"
-              and test("^[A-Za-z0-9][A-Za-z0-9._-]*[.]ya?ml$")
+          if ! jq -se '
+            length == 1
+            and (.[0]
+              | type == "array"
+              and length > 0
+              and all(.[];
+                type == "string"
+                and test("^[A-Za-z0-9][A-Za-z0-9._-]*[.]ya?ml$")
+              )
             )
           ' <<< "${WORKFLOW_FILES_JSON}" >/dev/null; then
             echo "::error::workflow-files-json must be a nonempty JSON array of workflow filenames."

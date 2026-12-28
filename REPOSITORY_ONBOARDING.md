@@ -150,6 +150,11 @@ is one way to complete its item, and an equivalent setup is fine.
   The label is Greptile's only automatic caller trigger; do not wire it to
   review every PR directly. Inspect the provider's resolved configuration and
   delivered review rather than assuming a legacy file or summon proves coverage.
+  A `pull_request: labeled` caller gets a read-only credential on pull requests
+  from forks, so the summon comment fails for outside contributors. To cover
+  forks, use `pull_request_target` with `types: [labeled]`, keep the
+  `second-opinion` label condition, grant the job only `pull-requests: write`,
+  and never check out or run the PR's code in that workflow.
 
 ### Capacity and pacing
 

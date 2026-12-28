@@ -1,6 +1,6 @@
 # Quality Reporting
 
-Last updated: 2026-12-24
+Last updated: 2026-12-27
 
 ## Decision
 
@@ -67,7 +67,8 @@ non-empty JSON array of unique target names.
 
 The Python validator is authoritative for cross-field semantics that JSON
 Schema cannot express, including unique and sorted target names, recomputed
-completeness, outcomes, and aggregate metrics.
+completeness, outcomes, and aggregate metrics. It also rejects a report whose
+`reported` exceeds `expected`, or differs from it with no `errors` entry.
 
 The validator rejects CR and LF in every string field it reads, and the schema
 says the same for free-text fields. `errors` entries are the exception, since
