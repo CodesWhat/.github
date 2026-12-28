@@ -5,12 +5,14 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-27 ([#139](https://github.com/CodesWhat/.github/pull/139))
 
 - The bug form's version field asks for a page URL too, so website reports have
   something to put there.
 - The [onboarding checklist](REPOSITORY_ONBOARDING.md) says when the final
   dependency install and production build apply.
+- The release tag check in that list matches the commit exactly, so a tag with
+  the SHA in its name no longer counts.
 
 ## 2026-12-24 ([#136](https://github.com/CodesWhat/.github/pull/136))
 
