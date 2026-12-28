@@ -51,8 +51,9 @@ body:
       description: Include relevant OS, architecture, runtime, and install method. For a website, include the browser.
       placeholder: |
         - OS and architecture:
-        - Runtime or toolchain:
-        - Install method:
+        - Browser and version (website):
+        - Runtime or toolchain (if any):
+        - Install method (if any):
     validations:
       required: true
 

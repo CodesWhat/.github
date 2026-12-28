@@ -352,11 +352,11 @@ Add these only when the behavior exists:
   ```
 
   It asserts the section 3 invariant: an
-  untagged `main` head fails, and so does a prerelease tag unless the caller
-  passes `allow-prerelease: true`. A repository that never tags, such as a
-  continuously deployed site or a meta repository, should not call this at all
-  rather than call it with a carve-out; for those, "`main` equals production"
-  is enforced by the deploy.
+  untagged `main` head fails. One release tag on that commit is enough, and a
+  prerelease tag only counts when the caller passes `allow-prerelease: true`. A
+  repository that never tags, such as a continuously deployed site or a meta
+  repository, should not call this at all rather than call it with a carve-out;
+  for those, "`main` equals production" is enforced by the deploy.
 - [ ] A star chart is optional. A public repository that shows one uses Star
   History: open it for the actual owner and repository, copy its current README
   snippet, and verify the rendered README in both themes while signed out.
