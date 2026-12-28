@@ -125,15 +125,15 @@ jobs:
           if [ -z "$tags" ]; then
             latest="$(git describe --tags --abbrev=0 HEAD 2>/dev/null || echo '<none reachable>')"
             ahead="$(git rev-list --count "${latest}..HEAD" 2>/dev/null || echo '?')"
-            echo "::error::main is not a tagged release. Newest reachable tag is ${latest}, and main is ${ahead} commit(s) past it. Either cut a release or move the unshipped work to a dev branch." >&2
+            echo "::error::main is not a tagged release. Newest reachable tag is ${latest}, and main is ${ahead} commit(s) past it. If its release tag is already on GitHub, rerun this check. Otherwise cut a release or move the unshipped work to a dev branch." >&2
             exit 1
           fi
 
           if [ -z "$ok" ]; then
             if [ -n "$pre" ]; then
-              echo "::error::main points at prerelease ${pre}. Prereleases belong on the dev branch; main carries what users actually run." >&2
+              echo "::error::main points at prerelease ${pre}, and allow-prerelease is off. If the final release tag is already on GitHub, rerun this check. Otherwise move the prerelease to the dev branch, or set allow-prerelease if main is meant to carry it." >&2
             else
-              echo "::error::main points at ${tags//$'\n'/ }, none of which is a release version tag (expected vMAJOR.MINOR.PATCH). A moving or descriptive tag marks main as tagged while it carries unshipped work." >&2
+              echo "::error::main points at ${tags//$'\n'/ }, none of which is a release version tag (expected vMAJOR.MINOR.PATCH). A moving or descriptive tag marks main as tagged while it carries unshipped work. If the release tag is already on GitHub, rerun this check." >&2
             fi
             exit 1
           fi
