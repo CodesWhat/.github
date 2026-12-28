@@ -5,7 +5,7 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-27 ([#142](https://github.com/CodesWhat/.github/pull/142))
 
 - The release gate rejects a `workflow-files-json` that holds more than one JSON
   document. Before, some listed workflows could go unchecked.
