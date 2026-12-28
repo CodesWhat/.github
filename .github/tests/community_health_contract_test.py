@@ -238,7 +238,7 @@ class CommunityHealthContractTest(unittest.TestCase):
         self.assertRegex(form, r'placeholder: "e\.g\. .*https://')
         self.assertIn("website", fields["environment"])
         self.assertIn("browser", fields["environment"])
-        self.assertIn("- Browser and version", fields["environment"])
+        self.assertIn("        - Browser and version (website):\n", form)
         self.assertTrue({"version", "environment"} <= self.required_form_ids(form))
 
     def test_ci_and_local_validation_lint_tracked_shell_scripts(self):
