@@ -5,6 +5,14 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## 2026-12-27 ([#145](https://github.com/CodesWhat/.github/pull/145))
+
+- The released tag check says to push the tag and rerun when a repository has no
+  tags yet. It only said not to call the workflow.
+- The bug form's environment example has a line for the browser.
+- The [reporting guide](decisions/quality-reporting.md) says 90 days is the
+  default retention, and `retention_days` changes it.
+
 ## 2026-12-27 ([#142](https://github.com/CodesWhat/.github/pull/142))
 
 - The release gate rejects a `workflow-files-json` that holds more than one JSON

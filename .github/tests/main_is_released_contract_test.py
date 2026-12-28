@@ -360,7 +360,7 @@ class MainIsReleasedContractTest(unittest.TestCase):
 
     def test_behavior_drift_still_fails_after_the_last_attempt(self):
         for label, initial, needle in (
-            ("no tags", [], "no tags in this repository"),
+            ("no tags", [], "push the release tag and rerun this check"),
             ("moving tag", ["latest"], "none of which is a release version tag"),
             ("release candidate", ["v1.2.3-rc.1"], "main points at prerelease v1.2.3-rc.1."),
         ):

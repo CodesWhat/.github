@@ -147,7 +147,8 @@ cap fails the selection instead of matching. Results retained from an earlier
 attempt never count, and a partial rerun that lacks replacements fails closed:
 `complete=false`, `outcome=error`, no aggregate score, and a nonzero exit. An
 empty selection downloads nothing instead of falling back to every artifact.
-Normalized aggregate artifacts use at least 90 days of retention.
+Normalized aggregate artifacts are kept for 90 days by default. Callers can
+change that with `retention_days`.
 
 The reusable workflow checks out its own contract at the exact called-workflow
 commit via `job.workflow_repository` and `job.workflow_sha`. Product workflows
