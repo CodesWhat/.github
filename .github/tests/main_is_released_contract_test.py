@@ -95,9 +95,26 @@ class MainIsReleasedContractTest(unittest.TestCase):
         workflow = self.read_workflow()
 
         self.assertIn('if [ -z "$(git tag)" ]; then', workflow)
+        # After the retries, so a first release still has time to land, and
+        # ahead of the drift verdict it would otherwise be mistaken for.
+        self.assertLess(
+            workflow.index("git fetch --tags --force"),
+            workflow.index('if [ -z "$(git tag)" ]'),
+        )
         self.assertLess(
             workflow.index('if [ -z "$(git tag)" ]'),
-            workflow.index("git tag --points-at HEAD"),
+            workflow.index("main is not a tagged release"),
+        )
+
+    def test_a_push_run_checks_the_commit_that_triggered_it(self):
+        """With ref: main, a later tagged push could turn an earlier untagged
+        push green. Scheduled and manual runs still check main."""
+        workflow = self.read_workflow()
+
+        self.assertIn(
+            "          ref: ${{ github.event_name == 'push' && "
+            "github.ref == 'refs/heads/main' && github.sha || 'main' }}\n",
+            workflow,
         )
 
     def test_shallow_checkout_would_break_the_measurement(self):
@@ -272,9 +289,93 @@ class MainIsReleasedContractTest(unittest.TestCase):
             git("init", "-q")
             git("commit", "-q", "--allow-empty", "-m", "release")
             setup(git)
-            return subprocess.run(
-                ["bash", "-c", script], cwd=tmp, env=env, capture_output=True, text=True
+            with tempfile.TemporaryDirectory() as bin_dir:
+                sleep = Path(bin_dir) / "sleep"
+                sleep.write_text("#!/bin/sh\nexit 0\n")
+                sleep.chmod(0o755)
+                env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+                return subprocess.run(
+                    ["bash", "-c", script], cwd=tmp, env=env, capture_output=True, text=True
+                )
+
+    def run_with_late_tag(self, initial_tags, late_tag=None, allow_prerelease="false"):
+        """Run the step in a clone of a bare origin. `late_tag` is pushed to
+        the origin during the first sleep."""
+        script = extract_script()
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin.git"
+            work = Path(tmp) / "work"
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            sleeps = Path(tmp) / "sleeps"
+            sleep = bin_dir / "sleep"
+            sleep.write_text(
+                "#!/bin/sh\n"
+                'echo "$1" >> "$SLEEPS"\n'
+                'if [ -n "$LATE_TAG" ] && [ "$(wc -l < "$SLEEPS")" -eq 1 ]; then\n'
+                '  git --git-dir="$ORIGIN" tag "$LATE_TAG" main\n'
+                "fi\n"
             )
+            sleep.chmod(0o755)
+            env = isolated_env(
+                ALLOW_PRERELEASE=allow_prerelease,
+                GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_CONFIG_SYSTEM=os.devnull,
+                ORIGIN=str(origin),
+                LATE_TAG=late_tag or "",
+                SLEEPS=str(sleeps),
+                PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            )
+
+            def git(*args, cwd=work):
+                subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+                    cwd=cwd, env=env, check=True, capture_output=True,
+                )
+
+            git("init", "-q", "--bare", str(origin), cwd=tmp)
+            git("init", "-q", str(work), cwd=tmp)
+            git("remote", "add", "origin", str(origin))
+            git("commit", "-q", "--allow-empty", "-m", "release")
+            for tag in initial_tags:
+                git("tag", tag)
+            git("push", "-q", "origin", "HEAD:refs/heads/main", *initial_tags)
+            result = subprocess.run(
+                ["bash", "-c", script], cwd=work, env=env, capture_output=True, text=True
+            )
+            result.sleeps = sleeps.read_text().split() if sleeps.exists() else []
+            return result
+
+    def test_behavior_waits_for_the_release_tag_to_land(self):
+        for label, initial in (
+            ("moving tag first", ["latest"]),
+            ("release candidate first", ["v1.2.3-rc.1"]),
+            ("first release", []),
+        ):
+            with self.subTest(label):
+                result = self.run_with_late_tag(initial, late_tag="v1.2.3")
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn("main is released at v1.2.3", result.stdout)
+                self.assertEqual(["20"], result.sleeps)
+
+    def test_behavior_drift_still_fails_after_the_last_attempt(self):
+        for label, initial, needle in (
+            ("no tags", [], "no tags in this repository"),
+            ("moving tag", ["latest"], "none of which is a release version tag"),
+            ("release candidate", ["v1.2.3-rc.1"], "main points at prerelease v1.2.3-rc.1."),
+        ):
+            with self.subTest(label):
+                result = self.run_with_late_tag(initial)
+                self.assertEqual(1, result.returncode, result.stdout)
+                self.assertIn(needle, result.stderr)
+                self.assertEqual(["20", "20"], result.sleeps)
+
+    def test_behavior_an_eligible_tag_needs_no_retry(self):
+        for tag, allow in (("v1.2.3", "false"), ("v1.2.3-rc.1", "true")):
+            with self.subTest(tag=tag):
+                result = self.run_with_late_tag([tag], allow_prerelease=allow)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual([], result.sleeps)
 
     def test_behavior_release_tag_among_non_release_tags_passes(self):
         def setup(git):

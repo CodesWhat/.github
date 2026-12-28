@@ -5,6 +5,19 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## Unreleased
+
+- The release gate rejects a `workflow-files-json` that holds more than one JSON
+  document. Before, some listed workflows could go unchecked.
+- A push run of the released tag check now checks the commit that was pushed. A
+  later tagged push can't turn it green anymore.
+- That check now waits for a release tag even if `main` already has another tag,
+  such as `latest` or an rc, or the repository has no tags yet.
+- The star chart refresh now fails if `git status` fails or the chart path is
+  gitignored. It used to say the chart was unchanged.
+- The [onboarding checklist](REPOSITORY_ONBOARDING.md) says how to summon
+  Greptile on pull requests from forks.
+
 ## 2026-12-27 ([#139](https://github.com/CodesWhat/.github/pull/139))
 
 - The bug form's version field asks for a page URL too, so website reports have

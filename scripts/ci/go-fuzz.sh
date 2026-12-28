@@ -11,5 +11,17 @@ module="${MODULE_DIRECTORY:-.}"
 mkdir -p "$root/artifacts/go-fuzz"
 cd "$module"
 
+log="$root/artifacts/go-fuzz/${FUZZER}.log"
+
+# go test -fuzz exits 0 when nothing matches, so a renamed target would pass.
+if ! listed="$(go test -list "^${FUZZER}\$" "$PKG" 2>&1)"; then
+  printf '%s\n' "$listed" | tee "$log"
+  exit 1
+fi
+if ! grep -Fxq -- "$FUZZER" <<<"$listed"; then
+  printf '%s\n' "$listed" "::error::no fuzz target named ${FUZZER} in package ${PKG}" | tee "$log"
+  exit 1
+fi
+
 go test -run '^$' -fuzz "^${FUZZER}\$" -fuzztime 5s "$PKG" 2>&1 |
-  tee "$root/artifacts/go-fuzz/${FUZZER}.log"
+  tee "$log"

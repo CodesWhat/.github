@@ -5,11 +5,21 @@ import re
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/starchart-refresh.yml"
+
+
+def isolated_env(**extra):
+    """os.environ minus GIT_* variables. Under a git hook, GIT_DIR and
+    GIT_INDEX_FILE point at the real repository, and a throwaway repo's git
+    calls would write there instead."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(extra)
+    return env
 
 
 class StarchartRefreshContractTest(unittest.TestCase):
@@ -101,7 +111,9 @@ class StarchartRefreshContractTest(unittest.TestCase):
 
         # --porcelain, not `git diff`, so a first run with an untracked SVG
         # still commits.
-        self.assertIn('git status --porcelain -- "$OUTPUT_PATH"', workflow)
+        self.assertIn(
+            'git status --porcelain --ignored=matching -- "$OUTPUT_PATH"', workflow
+        )
         self.assertNotIn('git diff --quiet -- "$OUTPUT_PATH"', workflow)
         self.assertIn('git push origin "HEAD:$TARGET_BRANCH"', workflow)
 
@@ -170,7 +182,10 @@ class StarchartRefreshContractTest(unittest.TestCase):
         self.assertIn("writeFileSync(darkTarget, dark)", workflow)
         self.assertIn('DARK_PATH="${OUTPUT_PATH%.svg}-dark.svg"', workflow)
         self.assertIn('git add -- "$OUTPUT_PATH" "$DARK_PATH"', workflow)
-        self.assertIn('git status --porcelain -- "$OUTPUT_PATH" "$DARK_PATH"', workflow)
+        self.assertIn(
+            'git status --porcelain --ignored=matching -- "$OUTPUT_PATH" "$DARK_PATH"',
+            workflow,
+        )
 
         # Both derivations strip a .svg suffix, so the input has to have one.
         self.assertIn("!out.endsWith('.svg')", workflow)
@@ -430,6 +445,79 @@ class StarchartRefreshContractTest(unittest.TestCase):
         self.assertLess(step.index("for attempt in"), step.index("git push origin"))
         self.assertLess(step.index("git rebase"), step.index("could not push the chart"))
         self.assertIn("exit 1", step.split("could not push the chart", 1)[1])
+
+    def test_commit_step_fails_when_git_status_fails(self):
+        def setup(repo, git):
+            self.write_charts(repo)
+            (repo / ".git/index").write_text("not an index")
+
+        result = self.run_commit_step(setup)
+        self.assertNotEqual(0, result.returncode, result.stdout)
+        self.assertNotIn("chart unchanged", result.stdout)
+
+    def test_commit_step_fails_when_the_chart_is_gitignored(self):
+        for pattern in ("*.svg", "docs/assets/", "docs/", "*-dark.svg"):
+            with self.subTest(pattern=pattern):
+                def setup(repo, git, pattern=pattern):
+                    (repo / ".gitignore").write_text(pattern + "\n")
+                    git("add", ".gitignore")
+                    git("commit", "-q", "-m", "ignore")
+                    self.write_charts(repo)
+
+                result = self.run_commit_step(setup)
+                output = result.stdout + result.stderr
+                self.assertEqual(1, result.returncode, output)
+                self.assertIn("::error::", output)
+                self.assertIn("docs/assets/star-history.svg", output)
+                self.assertIn("gitignored", output)
+                self.assertNotIn("chart unchanged", output)
+
+    def test_commit_step_leaves_a_tracked_chart_in_an_ignored_directory_alone(self):
+        def setup(repo, git):
+            self.write_charts(repo)
+            git("add", "docs")
+            git("commit", "-q", "-m", "chart")
+            (repo / ".gitignore").write_text("docs/\n")
+            git("add", ".gitignore")
+            git("commit", "-q", "-m", "ignore")
+
+        result = self.run_commit_step(setup)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("::notice::chart unchanged; nothing to commit", result.stdout)
+
+    @staticmethod
+    def write_charts(repo):
+        (repo / "docs/assets").mkdir(parents=True, exist_ok=True)
+        for name in ("star-history.svg", "star-history-dark.svg"):
+            (repo / "docs/assets" / name).write_text("<svg/>\n")
+
+    def run_commit_step(self, setup):
+        """Run the real commit step in a throwaway repo with no remote."""
+        step = self.read_workflow().split(
+            "      - name: Commit the chart only when it actually changed\n", 1
+        )[1]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            env = isolated_env(
+                GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_CONFIG_SYSTEM=os.devnull,
+                OUTPUT_PATH="docs/assets/star-history.svg",
+                TARGET_BRANCH="dev/v1",
+            )
+
+            def git(*args):
+                subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
+                    cwd=repo, env=env, check=True, capture_output=True,
+                )
+
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "start")
+            setup(repo, git)
+            return subprocess.run(
+                ["bash", "-c", script], cwd=repo, env=env, capture_output=True, text=True
+            )
 
     @staticmethod
     def repo_reply(count):
