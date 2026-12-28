@@ -33,15 +33,16 @@ def entry(name, previous=None):
 
 API = "https://api.github.com"
 HEAD = "a" * 40
+BASE = "main"
 
 
-def pager(files, changed=None, head=HEAD):
+def pager(files, changed=None, head=HEAD, base=BASE):
     """Mock HTTP layer: the PR read plus the files listing in pages of 100."""
     total = len(files) if changed is None else changed
 
     def fetch(url, auth):
         if url.endswith("/pulls/7"):
-            return {"changed_files": total, "head": {"sha": head}}, None
+            return {"changed_files": total, "head": {"sha": head}, "base": {"ref": base}}, None
         page = 1
         if "&page=" in url:
             page = int(url.rsplit("&page=", 1)[1])
@@ -59,7 +60,8 @@ def run_gate(event, files=None, patterns=PATTERNS, fetch=None, number=7, changed
     with tempfile.TemporaryDirectory() as tmp:
         event_path = Path(tmp) / "event.json"
         if payload is None:
-            payload = {"pull_request": {"number": number, "head": {"sha": head}}}
+            payload = {"pull_request": {"number": number, "head": {"sha": head},
+                                        "base": {"ref": BASE}}}
         if write_event:
             event_path.write_text(json.dumps(payload))
         out_path = Path(tmp) / "output"
@@ -260,7 +262,8 @@ class ChangesGateContractTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 event = Path(tmp) / "event.json"
-                event.write_text(json.dumps({"pull_request": {"number": 7, "head": {"sha": HEAD}}}))
+                event.write_text(json.dumps({"pull_request": {
+                    "number": 7, "head": {"sha": HEAD}, "base": {"ref": BASE}}}))
                 out = Path(tmp) / "output"
                 env = {
                     "CHANGES_GATE_EVENT_NAME": "pull_request",
@@ -338,7 +341,8 @@ class ChangesGateContractTest(unittest.TestCase):
                     return [], None
                 with tempfile.TemporaryDirectory() as tmp:
                     event = Path(tmp) / "event.json"
-                    event.write_text(json.dumps({"pull_request": {"number": 7, "head": {"sha": HEAD}}}))
+                    event.write_text(json.dumps({"pull_request": {
+                    "number": 7, "head": {"sha": HEAD}, "base": {"ref": BASE}}}))
                     out_path = Path(tmp) / "output"
                     env = {
                         "CHANGES_GATE_EVENT_NAME": "pull_request",
@@ -489,7 +493,8 @@ class ChangesGateContractTest(unittest.TestCase):
             for pattern, expected in (("Sources/**", "false"), ("docs/119.md", "true")):
                 with self.subTest(pattern=pattern), tempfile.TemporaryDirectory() as tmp:
                     event = Path(tmp) / "event.json"
-                    event.write_text(json.dumps({"pull_request": {"number": 7, "head": {"sha": HEAD}}}))
+                    event.write_text(json.dumps({"pull_request": {
+                    "number": 7, "head": {"sha": HEAD}, "base": {"ref": BASE}}}))
                     out = Path(tmp) / "output"
                     env = {
                         "PATH": os.environ.get("PATH", ""),
@@ -528,7 +533,7 @@ class ChangesGateContractTest(unittest.TestCase):
         def fetch(url, auth):
             calls.append((url, auth))
             if url.endswith("/pulls/7"):
-                return {"changed_files": 150, "head": {"sha": HEAD}}, None
+                return {"changed_files": 150, "head": {"sha": HEAD}, "base": {"ref": BASE}}, None
             if url.startswith("https://evil.example/"):
                 return files[100:], None
             return files[:100], '<https://evil.example/next?page=2>; rel="next"'
@@ -602,10 +607,10 @@ class ChangesGateContractTest(unittest.TestCase):
             return base(url, auth)
         def fetch_pr(url, auth):
             if url.endswith("/pulls/7"):
-                return {"changed_files": 2999, "head": {"sha": HEAD}}, None
+                return {"changed_files": 2999, "head": {"sha": HEAD}, "base": {"ref": BASE}}, None
             return fetch(url, auth)
         with self.assertRaises(gate.Doubt) as caught:
-            gate.list_names(API, "CodesWhat/example", 7, "secret-value", fetch_pr, HEAD)
+            gate.list_names(API, "CodesWhat/example", 7, "secret-value", fetch_pr, HEAD, BASE)
         self.assertEqual("cap", str(caught.exception))
         self.assertEqual(30, len(pages))
 
@@ -619,13 +624,13 @@ class ChangesGateContractTest(unittest.TestCase):
 
         def fetch(url, auth):
             if url.endswith("/pulls/7"):
-                return {"changed_files": 3999, "head": {"sha": HEAD}}, None
+                return {"changed_files": 3999, "head": {"sha": HEAD}, "base": {"ref": BASE}}, None
             pages.append(url)
             if len(pages) > gate.MAX_PAGES + 1:
                 self.fail("fetched past the page bound")
             return base(url, auth)
         with self.assertRaises(gate.Doubt) as caught:
-            gate.list_names(API, "CodesWhat/example", 7, "secret-value", fetch, HEAD)
+            gate.list_names(API, "CodesWhat/example", 7, "secret-value", fetch, HEAD, BASE)
         self.assertEqual("cap", str(caught.exception))
         self.assertEqual(gate.MAX_PAGES + 1, len(pages))
 
@@ -681,7 +686,7 @@ class ChangesGateContractTest(unittest.TestCase):
             if url.endswith("/pulls/7"):
                 reads.append(url)
                 head = HEAD if len(reads) == 1 else "b" * 40
-                return {"changed_files": 1, "head": {"sha": head}}, None
+                return {"changed_files": 1, "head": {"sha": head}, "base": {"ref": BASE}}, None
             return base(url, auth)
         out, _ = run_gate("pull_request", fetch=fetch)
         self.assertRun("true", out)
@@ -694,7 +699,7 @@ class ChangesGateContractTest(unittest.TestCase):
         def fetch(url, auth):
             if url.endswith("/pulls/7"):
                 reads.append(url)
-                return {"changed_files": len(reads), "head": {"sha": HEAD}}, None
+                return {"changed_files": len(reads), "head": {"sha": HEAD}, "base": {"ref": BASE}}, None
             return base(url, auth)
         out, _ = run_gate("pull_request", fetch=fetch)
         self.assertRun("true", out)
@@ -710,6 +715,64 @@ class ChangesGateContractTest(unittest.TestCase):
         out, _ = run_gate("pull_request", fetch=fetch)
         self.assertRun("false", out)
         self.assertEqual(2, len(reads))
+
+    def test_retargeted_before_the_first_read_runs(self):
+        out, _ = run_gate("pull_request", fetch=pager([entry("docs/a.md")], base="release"))
+        self.assertRun("true", out)
+
+    def test_retargeted_between_the_two_reads_runs(self):
+        listing = pager([entry("docs/a.md")])
+        reads = []
+
+        def fetch(url, auth):
+            if url.endswith("/pulls/7"):
+                reads.append(url)
+                ref = BASE if len(reads) == 1 else "release"
+                return {"changed_files": 1, "head": {"sha": HEAD}, "base": {"ref": ref}}, None
+            return listing(url, auth)
+        out, _ = run_gate("pull_request", fetch=fetch)
+        self.assertRun("true", out)
+        self.assertEqual(2, len(reads))
+
+    def test_missing_base_in_the_event_runs_without_fetching(self):
+        for base in ({}, {"base": None}, {"base": "main"}, {"base": {}},
+                     {"base": {"ref": ""}}, {"base": {"ref": 5}}):
+            with self.subTest(base=base):
+                calls = []
+                listing = pager([entry("docs/a.md")])
+
+                def fetch(url, auth):
+                    calls.append(url)
+                    return listing(url, auth)
+                payload = {"pull_request": dict({"number": 7, "head": {"sha": HEAD}}, **base)}
+                out, _ = run_gate("pull_request", fetch=fetch, payload=payload)
+                self.assertRun("true", out)
+                self.assertEqual([], calls)
+
+    def test_missing_base_in_the_api_reply_runs(self):
+        listing = pager([entry("docs/a.md")])
+        for base in ({}, {"base": None}, {"base": "main"}, {"base": {}},
+                     {"base": {"ref": ""}}, {"base": {"ref": 5}}):
+            with self.subTest(base=base):
+                def fetch(url, auth, base=base):
+                    if url.endswith("/pulls/7"):
+                        return dict({"changed_files": 1, "head": {"sha": HEAD}}, **base), None
+                    return listing(url, auth)
+                out, _ = run_gate("pull_request", fetch=fetch)
+                self.assertRun("true", out)
+
+    def test_advancing_base_branch_still_skips(self):
+        listing = pager([entry("docs/a.md")])
+
+        def fetch(url, auth):
+            if url.endswith("/pulls/7"):
+                return {"changed_files": 1, "head": {"sha": HEAD},
+                        "base": {"ref": BASE, "sha": "c" * 40}}, None
+            return listing(url, auth)
+        payload = {"pull_request": {"number": 7, "head": {"sha": HEAD},
+                                    "base": {"ref": BASE, "sha": "b" * 40}}}
+        out, _ = run_gate("pull_request", fetch=fetch, payload=payload)
+        self.assertRun("false", out)
 
     def test_action_shape(self):
         action = (ACTION_DIR / "action.yml").read_text(encoding="utf-8")

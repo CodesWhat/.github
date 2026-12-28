@@ -15,6 +15,10 @@ def git_env():
     return {key: value for key, value in os.environ.items() if key not in names}
 
 
+def reject_constant(name):
+    raise ValueError("invalid JSON constant: " + name)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("kind", choices=("python", "data", "markdown"))
@@ -39,7 +43,7 @@ def main():
         for path in paths:
             if path.suffix == ".json":
                 with path.open() as source:
-                    json.load(source)
+                    json.load(source, parse_constant=reject_constant)
         yaml_paths = [str(path) for path in paths if path.suffix in (".yml", ".yaml")]
         if yaml_paths:
             subprocess.run(
