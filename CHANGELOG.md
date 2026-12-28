@@ -13,6 +13,13 @@ alone don’t require a new pin. Repositories read the Renovate preset from
   later tagged push can't turn it green anymore.
 - That check now waits for a release tag even if `main` already has another tag,
   such as `latest` or an rc, or the repository has no tags yet.
+- [changes-gate](actions/changes-gate) runs the job when the PR now targets a
+  different branch than the event it's running for. A rerun after a retarget
+  could skip a job it shouldn't.
+- The quality report ignores target results when their download fails, so it ends
+  as `error`. It could say `passed` before.
+- Quality report validation rejects a report with more targets than expected, or
+  with missing targets and no error.
 - The star chart refresh now fails if `git status` fails or the chart path is
   gitignored. It used to say the chart was unchanged.
 - The [onboarding checklist](REPOSITORY_ONBOARDING.md) says how to summon
