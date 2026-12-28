@@ -234,6 +234,8 @@ class CommunityHealthContractTest(unittest.TestCase):
 
         self.assertIn("website", fields["version"])
         self.assertIn("page URL", fields["version"])
+        self.assertIn("label: Version, commit or page URL\n", form)
+        self.assertRegex(form, r'placeholder: "e\.g\. .*https://')
         self.assertIn("website", fields["environment"])
         self.assertIn("browser", fields["environment"])
         self.assertTrue({"version", "environment"} <= self.required_form_ids(form))

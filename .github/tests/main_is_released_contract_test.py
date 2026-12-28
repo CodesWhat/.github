@@ -350,6 +350,10 @@ class MainIsReleasedContractTest(unittest.TestCase):
                 git("push", "-q", "origin", "HEAD:refs/heads/main")
                 if push:
                     git("push", "-q", "origin", "refs/tags/v1.2.3")
+                # A tag on another commit that has main's SHA in its name.
+                other = git("commit-tree", "HEAD^{tree}", "-m", "other")
+                name = "at-" + git("rev-parse", "HEAD")
+                git("push", "-q", "origin", f"{other}:refs/tags/{name}")
 
                 result = subprocess.run(
                     ["bash", "-c", blocks[0]], cwd=work, env=env,

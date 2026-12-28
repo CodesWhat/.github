@@ -10,9 +10,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version or commit
+      label: Version, commit or page URL
       description: Provide the release version, image digest, or commit SHA. For a website, give the page URL.
-      placeholder: "e.g. 1.2.3 or abc1234"
+      placeholder: "e.g. 1.2.3, abc1234 or https://example.com/page"
     validations:
       required: true
 
