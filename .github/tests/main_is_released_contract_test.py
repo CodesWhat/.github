@@ -227,7 +227,7 @@ class MainIsReleasedContractTest(unittest.TestCase):
 
         cases = (
             ("no tags", no_tags, "true", False, "stderr", "no tags"),
-            ("untagged head", untagged_head, "true", False, "stderr", "not a tagged release"),
+            ("untagged head", untagged_head, "true", False, "stderr", "If its release tag is already on GitHub, rerun this check."),
             ("moving tag", tag_head("snapshot"), "true", False, "stderr", "none of which is a release version tag"),
             ("release tag", tag_head("v1.2.3"), "true", True, "stdout", "released at v1.2.3"),
             ("prerelease denied", tag_head("v1.2.3-rc.1"), "false", False, None, None),
@@ -362,12 +362,13 @@ class MainIsReleasedContractTest(unittest.TestCase):
         for label, initial, needle in (
             ("no tags", [], "push the release tag if it is not on GitHub yet, then rerun this check"),
             ("moving tag", ["latest"], "none of which is a release version tag"),
-            ("release candidate", ["v1.2.3-rc.1"], "main points at prerelease v1.2.3-rc.1."),
+            ("release candidate", ["v1.2.3-rc.1"], "main points at prerelease v1.2.3-rc.1, and allow-prerelease is off."),
         ):
             with self.subTest(label):
                 result = self.run_with_late_tag(initial)
                 self.assertEqual(1, result.returncode, result.stdout)
                 self.assertIn(needle, result.stderr)
+                self.assertIn("rerun this check", result.stderr)
                 self.assertEqual(["20", "20"], result.sleeps)
 
     def test_behavior_an_eligible_tag_needs_no_retry(self):
