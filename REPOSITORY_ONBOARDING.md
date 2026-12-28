@@ -352,8 +352,9 @@ Add these only when the behavior exists:
   ```
 
   It asserts the section 3 invariant: an
-  untagged `main` head fails, and so does a prerelease tag unless the caller
-  passes `allow-prerelease: true`. A repository that never tags, such as a
+  untagged `main` head fails. One release tag on that commit is enough, and a
+  prerelease tag only counts when the caller passes `allow-prerelease: true`. A
+  repository that never tags, such as a
   continuously deployed site or a meta repository, should not call this at all
   rather than call it with a carve-out; for those, "`main` equals production"
   is enforced by the deploy.
