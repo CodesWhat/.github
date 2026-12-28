@@ -1099,6 +1099,7 @@ class QualityReportContractTest(unittest.TestCase):
             "Native percentages are not comparable",
         ):
             self.assertIn(expected, decision)
+        self.assertNotIn("minimum retention", decision)
 
     def test_standards_validation_runs_this_contract(self):
         workflow = (ROOT / ".github/workflows/standards-validation.yml").read_text()

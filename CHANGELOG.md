@@ -5,6 +5,13 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
+## 2026-12-28 ([#148](https://github.com/CodesWhat/.github/pull/148))
+
+- When the released tag check finds no tags, it says to push the tag only if it
+  isn't on GitHub yet, then rerun. The tag may have landed after the run started.
+- The [reporting guide](decisions/quality-reporting.md) no longer calls 90 days
+  the minimum retention in its risks list. It's the default.
+
 ## 2026-12-27 ([#145](https://github.com/CodesWhat/.github/pull/145))
 
 - The released tag check says to push the tag and rerun when a repository has no

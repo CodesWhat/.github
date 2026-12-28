@@ -118,7 +118,7 @@ jobs:
           # with no tags at all reports the same "not tagged" as one that
           # drifted, and those need different answers.
           if [ -z "$(git tag)" ]; then
-            echo "::error::no tags in this repository, so the invariant cannot be evaluated; push the release tag and rerun this check, or remove it if this repository never releases" >&2
+            echo "::error::this run found no tags, so it cannot tell whether main is released; push the release tag if it is not on GitHub yet, then rerun this check, or remove it if this repository never releases" >&2
             exit 1
           fi
 

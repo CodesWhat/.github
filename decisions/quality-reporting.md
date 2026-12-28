@@ -205,6 +205,6 @@ schedule.
   native categories and fail closed on a missing shard.
 - Fast-check failures are not reproducible without seed and path. Make both
   mandatory failure fields.
-- Artifacts expire. Ninety days is the minimum retention for normalized
-  reports; durable trend storage is a separate decision.
+- Artifacts expire. Normalized reports are kept for 90 days unless the caller
+  sets `retention_days`; durable trend storage is a separate decision.
 - `continue-on-error` on a matrix leg must not make the final aggregate green.
