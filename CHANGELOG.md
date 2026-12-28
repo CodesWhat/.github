@@ -5,7 +5,7 @@ change, pin its promotion’s full merge commit SHA. Documentation updates
 alone don’t require a new pin. Repositories read the Renovate preset from
 `main`, so a preset change applies on their next Renovate run.
 
-## Unreleased
+## 2026-12-28 ([#148](https://github.com/CodesWhat/.github/pull/148))
 
 - When the released tag check finds no tags, it says to push the tag only if it
   isn't on GitHub yet, then rerun. The tag may have landed after the run started.
