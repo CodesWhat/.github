@@ -1,9 +1,12 @@
+import contextlib
+import io
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -421,6 +424,97 @@ class QualityFuzzContractTest(unittest.TestCase):
         error = select_artifacts.SelectionError("refused")
         with mock.patch.object(select_artifacts, "matches", side_effect=error):
             self.assertIsNone(harness.check_selection(select_artifacts, "a", "a"))
+
+    def test_harness_rejects_counts_no_aggregate_run_can_produce(self):
+        for expected, targets, errors in (
+            (2, [], []),
+            (1, [{"metrics": None}, {"metrics": None}], ["x"]),
+        ):
+            report = {
+                "completeness": {
+                    "expected": expected,
+                    "reported": len(targets),
+                    "complete": False,
+                },
+                "errors": errors,
+                "metrics": None,
+                "targets": targets,
+            }
+            with self.subTest(expected=expected, reported=len(targets)):
+                with mock.patch.object(quality_report, "build_summary", return_value="\n"):
+                    with self.assertRaises(harness.PropertyViolation):
+                        harness.check_report_document(quality_report, report)
+
+    @staticmethod
+    def selector_stub(matches):
+        return types.SimpleNamespace(
+            matches=matches,
+            SelectionError=select_artifacts.SelectionError,
+            _compile_pattern=None,
+        )
+
+    def test_selector_returning_none_is_not_a_refusal(self):
+        with self.assertRaises(harness.PropertyViolation):
+            harness.check_selection(
+                self.selector_stub(lambda name, pattern: None), "a", "a"
+            )
+        slashed_only = self.selector_stub(
+            lambda name, pattern: None if "/" in name else True
+        )
+        with self.assertRaises(harness.PropertyViolation):
+            harness.check_selection(slashed_only, "a", "a")
+
+    def test_differential_fails_on_a_non_boolean_result(self):
+        stub = self.selector_stub(lambda name, pattern: None)
+        with mock.patch.object(differential_minimatch, "select_artifacts", stub):
+            stats = self.differential(self.Agreeing)
+            output = io.StringIO()
+            with mock.patch.object(differential_minimatch, "Minimatch", self.Agreeing), \
+                    mock.patch.object(differential_minimatch, "installed_version",
+                                      return_value=differential_minimatch.EXPECTED_MINIMATCH), \
+                    contextlib.redirect_stdout(output):
+                code = differential_minimatch.main(
+                    ["--seed", "3", "--pairs", "50", "--min-match-share", "0"]
+                )
+
+        self.assertEqual(150, len(stats["mismatches"]))
+        self.assertEqual("None", stats["mismatches"][0]["port"])
+        self.assertEqual(3, stats["mismatches"][0]["seed"])
+        self.assertEqual(1, code)
+        self.assertIn('MISMATCH {"seed": 3', output.getvalue())
+
+    def test_raw_mode_aggregates_a_target_with_its_own_tool_and_name(self):
+        original = quality_report.command_aggregate
+        seen = []
+
+        def record(args):
+            code = original(args)
+            seen.append((args.track, args.tool, json.loads(args.expected_targets), code))
+            return code
+
+        passing = 0
+        for path in sorted(harness.FIXTURES.rglob("target-result.*")):
+            try:
+                document = quality_report.load_json_file(path)
+                quality_report.validate_target_document(document)
+            except quality_report.ContractError:
+                continue
+            with self.subTest(parent=path.parent.name, fixture=path.parent.parent.name):
+                del seen[:]
+                with mock.patch.object(quality_report, "command_aggregate", record):
+                    harness.check_quality_report(
+                        quality_report, b"\x00" + path.read_bytes()
+                    )
+                self.assertEqual(1, len(seen))
+                track, tool, expected, code = seen[0]
+                self.assertEqual(
+                    (document["track"], document["tool"], [document["target"]["name"]]),
+                    (track, tool, expected),
+                )
+                if document["target"]["outcome"] == "passed":
+                    passing += 1
+                    self.assertEqual(0, code)
+        self.assertGreater(passing, 0)
 
     def test_selector_property_violations_are_reported(self):
         original = select_artifacts.matches

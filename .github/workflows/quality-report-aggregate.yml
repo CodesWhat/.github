@@ -136,13 +136,15 @@ jobs:
           FAIL_ON_INCOMPLETE: ${{ inputs.fail_on_incomplete }}
           POLICY: ${{ inputs.policy }}
           REPORT_NAME: ${{ inputs.report_name }}
+          # A failed download can leave unverified files behind, so never read them.
+          RESULT_INPUT_DIR: ${{ steps.download.outcome == 'success' && 'quality-result-artifacts' || 'quality-result-not-downloaded' }}
           RUN_STARTED_AT: ${{ steps.metadata.outputs.started_at }}
           TOOL: ${{ inputs.tool }}
           TRACK: ${{ inputs.track }}
         run: |
           set -euo pipefail
           python3 quality-report-contract/quality-report/v1/quality_report.py aggregate \
-            --input-dir quality-result-artifacts \
+            --input-dir "$RESULT_INPUT_DIR" \
             --output-dir quality-report-output \
             --repository "$GITHUB_REPOSITORY" \
             --ref "$GITHUB_REF" \

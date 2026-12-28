@@ -275,12 +275,16 @@ def next_link(header):
     return found
 
 
-def expected_count(api, repo, number, auth, fetch, head_sha):
+def expected_count(api, repo, number, auth, fetch, head_sha, base_ref):
     data, _ = fetch("{0}/repos/{1}/pulls/{2}".format(api, repo, number), auth)
     head = data.get("head") if isinstance(data, dict) else None
     current = head.get("sha") if isinstance(head, dict) else None
     if not isinstance(current, str) or current.lower() != head_sha:
         raise Doubt("head")
+    base = data.get("base")
+    # The ref, not the SHA, which moves whenever the base branch advances.
+    if not isinstance(base, dict) or base.get("ref") != base_ref:
+        raise Doubt("base")
     count = data.get("changed_files") if isinstance(data, dict) else None
     if isinstance(count, bool) or not isinstance(count, int) or count < 0:
         raise Doubt("count")
@@ -289,12 +293,13 @@ def expected_count(api, repo, number, auth, fetch, head_sha):
     return count
 
 
-def list_names(api, repo, number, auth, fetch, head_sha):
-    expected = expected_count(api, repo, number, auth, fetch, head_sha)
+def list_names(api, repo, number, auth, fetch, head_sha, base_ref):
+    expected = expected_count(api, repo, number, auth, fetch, head_sha, base_ref)
     names = list_pages(api, repo, number, auth, fetch, expected)
     # A force-push between the metadata read and the listing can swap the
-    # head under us, so the metadata has to be unchanged afterwards.
-    if expected_count(api, repo, number, auth, fetch, head_sha) != expected:
+    # head under us, and a retarget can change the base, so the metadata has
+    # to be unchanged afterwards.
+    if expected_count(api, repo, number, auth, fetch, head_sha, base_ref) != expected:
         raise Doubt("moved")
     return names
 
@@ -333,19 +338,22 @@ def list_pages(api, repo, number, auth, fetch, expected):
 
 
 def pull_request(env):
-    """Return (number, head sha) from the event payload."""
+    """Return (number, head sha, base ref) from the event payload."""
     try:
         with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
             pull = json.load(handle)["pull_request"]
         number = pull["number"]
         sha = pull["head"]["sha"]
+        base_ref = pull["base"]["ref"]
     except (KeyError, OSError, ValueError, TypeError):
         raise Doubt("event")
     if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
         raise Doubt("event")
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
         raise Doubt("event")
-    return number, sha.lower()
+    if not isinstance(base_ref, str) or not base_ref:
+        raise Doubt("event")
+    return number, sha.lower(), base_ref
 
 
 def decide(env, fetch=fetch_page):
@@ -367,8 +375,8 @@ def decide(env, fetch=fetch_page):
     if not auth:
         return True, 0, 0
     try:
-        number, head_sha = pull_request(env)
-        names = list_names(api, repo, number, auth, fetch, head_sha)
+        number, head_sha, base_ref = pull_request(env)
+        names = list_names(api, repo, number, auth, fetch, head_sha, base_ref)
     except Exception:
         return True, 0, 0
     matched = sum(1 for name in names if matches(name, includes, excludes))

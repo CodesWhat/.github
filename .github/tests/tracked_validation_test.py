@@ -77,6 +77,14 @@ class TrackedValidationTest(unittest.TestCase):
         self.write(".github/bad [x].json", "{broken", tracked=True)
         self.assert_invalid("data", "JSONDecodeError")
 
+    def test_non_finite_json_constants_fail(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant):
+                self.write(".github/bad.json", f'{{"value": {constant}}}\n', tracked=True)
+                self.assert_invalid("data", f"ValueError: invalid JSON constant: {constant}")
+        self.write(".github/bad.json", '{"value": "NaN"}\n', tracked=True)
+        self.assert_valid("data")
+
     def test_invalid_tracked_yaml_fails(self):
         for suffix in ("yml", "yaml"):
             with self.subTest(suffix=suffix):

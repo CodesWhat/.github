@@ -847,6 +847,85 @@ class QualityReportContractTest(unittest.TestCase):
             self.assertEqual([target_name], [target["name"] for target in targets])
             self.assertTrue(any("duplicate target" in error for error in errors))
 
+    def test_failed_download_is_never_aggregated(self):
+        workflow = WORKFLOW.read_text()
+        step = workflow.split("- name: Validate and aggregate target results", 1)[1]
+        step = step.split("- name:", 1)[0]
+        match = re.search(
+            r"(?m)^          RESULT_INPUT_DIR: \$\{\{ steps\.download\.outcome == 'success'"
+            r" && '([^']+)' \|\| '([^']+)' \}\}$",
+            step,
+        )
+        self.assertIsNotNone(match, "the input directory does not depend on the download")
+        downloaded, unavailable = match.groups()
+        self.assertEqual("quality-result-artifacts", downloaded)
+        self.assertIn("          path: {0}\n".format(downloaded), workflow)
+        self.assertNotEqual(downloaded, unavailable)
+        # Nothing else in the workflow names it, so nothing creates it.
+        self.assertEqual(1, workflow.count(unavailable))
+        self.assertIn('--input-dir "$RESULT_INPUT_DIR"', step)
+        upload = workflow.split("- name: Upload normalized quality report", 1)[1]
+        self.assertIn("if: always()\n", upload)
+
+    def test_missing_input_directory_still_writes_an_error_report(self):
+        expected = [
+            "internal/auth/FuzzVerifyRequest",
+            "internal/docker/FuzzDecodeStats",
+        ]
+        result, report, _summary = self.aggregate(
+            "complete",
+            track="fuzz",
+            tool="go-fuzz",
+            expected=expected,
+            input_mutator=shutil.rmtree,
+        )
+
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertEqual(
+            {"expected": 2, "reported": 0, "complete": False}, report["completeness"]
+        )
+        self.assertEqual("error", report["outcome"])
+        self.assertEqual([], report["targets"])
+        for name in expected:
+            self.assertIn("missing target: {0}".format(name), report["errors"])
+        self.assertEqual(0, self.validate_report(report).returncode)
+
+    def test_validator_rejects_counts_no_aggregate_run_can_produce(self):
+        _result, report, _summary = self.aggregate(
+            "complete",
+            track="fuzz",
+            tool="go-fuzz",
+            expected=[
+                "internal/auth/FuzzVerifyRequest",
+                "internal/docker/FuzzDecodeStats",
+            ],
+        )
+
+        def broken(expected, targets, errors):
+            document = dict(report)
+            document["targets"] = targets
+            document["errors"] = errors
+            document["completeness"] = {
+                "expected": expected,
+                "reported": len(targets),
+                "complete": False,
+            }
+            document["outcome"] = "error" if errors else "passed"
+            document["metrics"] = None
+            return document
+
+        both = report["targets"]
+        for label, document, diagnostic in (
+            ("nothing reported", broken(2, [], []), "$.errors"),
+            ("short without errors", broken(2, both[:1], []), "$.errors"),
+            ("over without errors", broken(1, both, []), "$.completeness.reported"),
+            ("over with errors", broken(1, both, ["x"]), "$.completeness.reported"),
+        ):
+            with self.subTest(label=label):
+                result = self.validate_report(document)
+                self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+                self.assertIn(diagnostic, result.stderr)
+
     def test_schema_is_versioned_and_fail_closed(self):
         with SCHEMA.open() as schema_file:
             schema = json.load(schema_file)

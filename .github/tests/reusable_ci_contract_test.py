@@ -502,6 +502,83 @@ class ReusableCIContractTest(unittest.TestCase):
         self.assertNotEqual(0, bad_attempts.returncode)
         self.assertIn("max-attempts must be a positive integer", bad_attempts.stdout)
 
+    def test_release_gate_requires_exactly_one_json_document(self):
+        """jq -e only reports the last document, so an earlier one could skip
+        validation and drop its workflow from the gate."""
+        success = {
+            "head_sha": TARGET_SHA,
+            "event": "push",
+            "head_branch": "main",
+            "status": "completed",
+            "conclusion": "success",
+        }
+        runs = {"ci-verify.yml": [success], "e2e-playwright.yml": [success]}
+        for value in (
+            '"ci-verify.yml"\n["e2e-playwright.yml"]',
+            '["ci-verify.yml"]\n["e2e-playwright.yml"]',
+        ):
+            with self.subTest(value=value):
+                result = self.run_release_gate(runs, workflow_files_json=value)
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertIn(
+                    "::error::workflow-files-json must be a nonempty JSON array of workflow filenames.",
+                    result.stdout,
+                )
+                self.assertEqual([], result.calls)
+
+        result = self.run_release_gate(
+            runs, workflow_files_json='["ci-verify.yml","e2e-playwright.yml"]'
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for name in ("CI Verify", "E2E Playwright"):
+            self.assertIn(f"Found successful {name} push run", result.stdout)
+
+    def test_go_fuzz_fails_when_the_target_does_not_exist(self):
+        """go test -fuzz exits 0 when nothing matches, so a renamed target
+        would pass without fuzzing anything."""
+        for label, listed in (
+            ("missing", "ok  \texample.com/m\t0.01s\n"),
+            ("prefix only", "FuzzAddMore\nok  \texample.com/m\t0.01s\n"),
+        ):
+            with self.subTest(label):
+                result = self.run_go_fuzz(listed)
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertIn("::error::", result.stdout)
+                self.assertIn("FuzzAdd", result.stdout)
+                self.assertIn("./pkg", result.stdout)
+                self.assertEqual(["test -list ^FuzzAdd$ ./pkg"], result.calls)
+                self.assertIn("::error::", result.log)
+
+    def test_go_fuzz_rejects_an_ordinary_test_name(self):
+        """go test -list prints ordinary tests too, and -fuzz ignores them."""
+        result = self.run_go_fuzz(
+            "TestAdd\nok  \texample.com/m\t0.01s\n", fuzzer="TestAdd"
+        )
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("::error::no fuzz target named TestAdd", result.stdout)
+
+    def test_go_fuzz_runs_an_existing_target_and_keeps_the_log(self):
+        result = self.run_go_fuzz("FuzzAdd\nok  \texample.com/m\t0.01s\n")
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(
+            [
+                "test -list ^FuzzAdd$ ./pkg",
+                "test -run ^$ -fuzz ^FuzzAdd$ -fuzztime 5s ./pkg",
+            ],
+            result.calls,
+        )
+        self.assertIn("fuzz: elapsed", result.log)
+
+    def test_go_fuzz_shows_the_output_when_listing_fails(self):
+        result = self.run_go_fuzz("./pkg/a.go:3: undefined: nope\n", list_status="2")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("undefined: nope", result.stdout)
+        self.assertIn("undefined: nope", result.log)
+        self.assertEqual(["test -list ^FuzzAdd$ ./pkg"], result.calls)
+
     def test_release_gate_rejects_non_github_api_hosts_before_api_calls(self):
         result = self.run_release_gate(
             {
@@ -605,6 +682,48 @@ class ReusableCIContractTest(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stderr)
             return output.read_text().strip().removeprefix("name=")
 
+    def run_go_fuzz(self, list_output, list_status="0", fuzzer="FuzzAdd"):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            fake_bin = temp / "bin"
+            fake_bin.mkdir()
+            go = fake_bin / "go"
+            go.write_text(
+                "#!/usr/bin/env bash\n"
+                "printf '%s\\n' \"$*\" >> \"$GO_CALLS\"\n"
+                "if [ \"$2\" = -list ]; then\n"
+                "  printf '%s' \"$LIST_OUTPUT\" >&$((LIST_STATUS == 0 ? 1 : 2))\n"
+                "  exit \"$LIST_STATUS\"\n"
+                "fi\n"
+                "echo 'fuzz: elapsed: 5s'\n"
+            )
+            go.chmod(0o755)
+            calls = temp / "calls.log"
+            env = os.environ.copy()
+            env.update(
+                {
+                    "FUZZER": fuzzer,
+                    "PKG": "./pkg",
+                    "MODULE_DIRECTORY": ".",
+                    "GO_CALLS": str(calls),
+                    "LIST_OUTPUT": list_output,
+                    "LIST_STATUS": list_status,
+                    "PATH": f"{fake_bin}:{env['PATH']}",
+                }
+            )
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts/ci/go-fuzz.sh")],
+                cwd=temp,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            result.calls = calls.read_text().splitlines() if calls.exists() else []
+            log = temp / f"artifacts/go-fuzz/{fuzzer}.log"
+            result.log = log.read_text() if log.exists() else ""
+            return result
+
     def release_gate_script(self):
         workflow = self.read_workflow(WORKFLOWS["release"])
         marker = "      - name: Verify required CI workflows\n"
@@ -668,6 +787,7 @@ class ReusableCIContractTest(unittest.TestCase):
             curl.write_text(
                 "#!/usr/bin/env bash\n"
                 "for argument in \"$@\"; do url=\"$argument\"; done\n"
+                "printf '%s\\n' \"$url\" >> \"$RUNS_FIXTURES/calls.log\"\n"
                 "case \"$url\" in\n"
                 "  */actions/workflows/ci-verify.yml) printf '%s' '{\"id\":123,\"name\":\"CI Verify\",\"path\":\".github/workflows/ci-verify.yml\"}' ;;\n"
                 "  */actions/workflows/e2e-playwright.yml) printf '%s' '{\"id\":456,\"name\":\"E2E Playwright\",\"path\":\".github/workflows/e2e-playwright.yml\"}' ;;\n"
@@ -728,6 +848,8 @@ class ReusableCIContractTest(unittest.TestCase):
             )
             log = fixtures / "requests.log"
             result.requests = log.read_text().splitlines() if log.exists() else []
+            calls = fixtures / "calls.log"
+            result.calls = calls.read_text().splitlines() if calls.exists() else []
             return result
 
 

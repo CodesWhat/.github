@@ -171,6 +171,24 @@ class GreptileSummonContractTest(unittest.TestCase):
                         self.assertIn("@greptileai", comment_body)
                         self.assertIn(marker, comment_body)
 
+    def test_onboarding_covers_summons_on_fork_pull_requests(self):
+        """A pull_request caller gets a read-only credential on fork PRs, so
+        the summon comment fails for outside contributors."""
+        doc = (ROOT / "REPOSITORY_ONBOARDING.md").read_text(encoding="utf-8")
+        start = doc.index("- [ ] Keep `greptile.json`")
+        item = " ".join(doc[start:].split("\n### ", 1)[0].split())
+
+        for expected in (
+            "forks",
+            "`pull_request_target`",
+            "`types: [labeled]`",
+            "`second-opinion` label condition",
+            "only `pull-requests: write`",
+            "never check out or run the PR's code",
+        ):
+            self.assertIn(expected, item)
+        self.assertNotIn("\u2014", item)
+
     def script_body(self, workflow):
         lines = workflow.split("          script: |\n", 1)[1].splitlines()
         body = []
