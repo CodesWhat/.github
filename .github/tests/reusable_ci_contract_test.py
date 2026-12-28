@@ -549,6 +549,15 @@ class ReusableCIContractTest(unittest.TestCase):
                 self.assertEqual(["test -list ^FuzzAdd$ ./pkg"], result.calls)
                 self.assertIn("::error::", result.log)
 
+    def test_go_fuzz_rejects_an_ordinary_test_name(self):
+        """go test -list prints ordinary tests too, and -fuzz ignores them."""
+        result = self.run_go_fuzz(
+            "TestAdd\nok  \texample.com/m\t0.01s\n", fuzzer="TestAdd"
+        )
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("::error::no fuzz target named TestAdd", result.stdout)
+
     def test_go_fuzz_runs_an_existing_target_and_keeps_the_log(self):
         result = self.run_go_fuzz("FuzzAdd\nok  \texample.com/m\t0.01s\n")
 
@@ -673,7 +682,7 @@ class ReusableCIContractTest(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stderr)
             return output.read_text().strip().removeprefix("name=")
 
-    def run_go_fuzz(self, list_output, list_status="0"):
+    def run_go_fuzz(self, list_output, list_status="0", fuzzer="FuzzAdd"):
         with tempfile.TemporaryDirectory() as temp_dir:
             temp = Path(temp_dir)
             fake_bin = temp / "bin"
@@ -693,7 +702,7 @@ class ReusableCIContractTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "FUZZER": "FuzzAdd",
+                    "FUZZER": fuzzer,
                     "PKG": "./pkg",
                     "MODULE_DIRECTORY": ".",
                     "GO_CALLS": str(calls),
@@ -711,7 +720,7 @@ class ReusableCIContractTest(unittest.TestCase):
                 check=False,
             )
             result.calls = calls.read_text().splitlines() if calls.exists() else []
-            log = temp / "artifacts/go-fuzz/FuzzAdd.log"
+            log = temp / f"artifacts/go-fuzz/{fuzzer}.log"
             result.log = log.read_text() if log.exists() else ""
             return result
 
