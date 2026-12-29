@@ -190,10 +190,8 @@ Native runner adapters and product callers are intentionally outside this
 foundation change. Each migration supplies and tests its own mapping from
 native output into the target-result contract.
 
-The parser and the artifact selector are fuzzed here too: `Quality Fuzz` runs
-Atheris targets and a differential check against minimatch 10.2.6 with
-brace-expansion 5.0.x (`fuzz/`), briefly on pull requests and long on a weekly
-schedule.
+This repository's own parser and artifact selector are covered by the contract
+tests. They aren't fuzzed: fuzzing is for the security tools and services.
 
 ## Risks and controls
 

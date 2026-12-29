@@ -28,10 +28,6 @@ contract tests that pin the shapes other repositories depend on.
   shared configs (the `greptile.json` shape, the quality-report v1 contract,
   the reusable CI inputs). Change a contract test and its consumers together,
   never one side alone.
-- `fuzz/` and `.github/workflows/quality-fuzz.yml`: Atheris targets for the
-  quality-report parser and artifact selector, plus a differential check
-  against minimatch 10.2.6. The input logic is in `fuzz/harness.py` so
-  `quality_fuzz_contract_test.py` can run it without atheris or node.
 - `profile/`: the organization profile README plus generated SVG assets
   from `scripts/generate_profile_svg.py`. The untracked
   `profile/font_reference.svg` is user-owned; leave it alone.
